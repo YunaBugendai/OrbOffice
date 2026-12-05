@@ -216,12 +216,24 @@ function applyCurrentBlockStyle(property,value){
     toast("Place the cursor inside a paragraph first.");
     return;
   }
-  const block=editorBlockFor(range.startContainer);
-  if(block===el.editor){
+  const blocks=[];
+  if(range.collapsed){
+    const block=editorBlockFor(range.startContainer);
+    if(block!==el.editor)blocks.push(block);
+  }else{
+    const walker=document.createTreeWalker(el.editor,NodeFilter.SHOW_ELEMENT);
+    let node;
+    while((node=walker.nextNode())){
+      if(["P","DIV","H1","H2","H3","LI","BLOCKQUOTE","TD","TH"].includes(node.tagName)&&range.intersectsNode(node)){
+        blocks.push(node);
+      }
+    }
+  }
+  if(!blocks.length){
     toast("Place the cursor inside a paragraph first.");
     return;
   }
-  block.style[property]=value;
+  blocks.forEach(block=>{block.style[property]=value;});
   state.savedRange=range.cloneRange();
   markDirty();
 }
