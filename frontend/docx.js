@@ -218,9 +218,14 @@ function numberingXml() {
     "</w:numbering>";
 }
 
-function stylesXml() {
+function stylesXml(proofingLanguage = "auto") {
+  const languages = new Set(["auto", "en-US", "tr-TR", "de-DE", "fr-FR", "es-ES"]);
+  const language = languages.has(proofingLanguage) && proofingLanguage !== "auto"
+    ? '<w:lang w:val="' + proofingLanguage + '"/>'
+    : "";
   return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<w:styles xmlns:w="' + W_NS + '">' +
+    '<w:docDefaults><w:rPrDefault><w:rPr>' + language + '</w:rPr></w:rPrDefault></w:docDefaults>' +
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:rPr><w:sz w:val="24"/></w:rPr></w:style>' +
     '<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:rPr><w:b/><w:sz w:val="36"/></w:rPr></w:style>' +
     '<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:qFormat/><w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>' +
@@ -272,7 +277,7 @@ export function buildDocxParts(root, pageLayout = {}, title = "") {
   return {
     documentXml,
     documentRelationshipsXml,
-    stylesXml: stylesXml(),
+    stylesXml: stylesXml(pageLayout.proofingLanguage || "auto"),
     numberingXml: numberingXml(),
     headerXml: headerFooterXml("hdr", pageLayout.header || ""),
     footerXml: headerFooterXml("ftr", pageLayout.footer || "")
@@ -474,7 +479,17 @@ export function normalizeImportedPageLabel(value) {
     .slice(0, 120);
 }
 
-function pageLayoutFromSection(section, header, footer) {
+function proofingLanguageFromStyles(xml) {
+  const document = parseWordXml(xml, "styles");
+  if (!document) return "auto";
+  const defaults = document.getElementsByTagNameNS(WML, "docDefaults")[0];
+  const runDefault = wordChild(defaults, "rPrDefault");
+  const runProperties = wordChild(runDefault, "rPr");
+  const language = wordAttr(wordChild(runProperties, "lang"), "val");
+  return ["en-US", "tr-TR", "de-DE", "fr-FR", "es-ES"].includes(language) ? language : "auto";
+}
+
+function pageLayoutFromSection(section, header, footer, proofingLanguage = "auto") {
   const size = wordChild(section, "pgSz");
   const margin = wordChild(section, "pgMar");
   const width = Number(wordAttr(size, "w"));
@@ -489,7 +504,7 @@ function pageLayoutFromSection(section, header, footer) {
   const marginOptions = { narrow: 680, normal: 1020, wide: 1417 };
   const marginName = Object.entries(marginOptions).reduce((best, [name, value]) =>
     Math.abs(value - left) < Math.abs(marginOptions[best] - left) ? name : best, "normal");
-  return { pageSize, orientation, margin: marginName, header, footer };
+  return { pageSize, orientation, margin: marginName, header, footer, proofingLanguage };
 }
 
 export function docxImportToHtml(parts) {
@@ -589,6 +604,7 @@ export function docxImportToHtml(parts) {
   const section = wordChild(body, "sectPr") || word.getElementsByTagNameNS(WML, "sectPr")[0];
   const header = normalizeImportedPageLabel(readPartText(parts.headerXml || "", "header"));
   const footer = normalizeImportedPageLabel(readPartText(parts.footerXml || "", "footer"));
-  const pageLayout = pageLayoutFromSection(section, header, footer);
+  const proofingLanguage = proofingLanguageFromStyles(parts.stylesXml || "");
+  const pageLayout = pageLayoutFromSection(section, header, footer, proofingLanguage);
   return { html: html.join(""), pageLayout };
 }
