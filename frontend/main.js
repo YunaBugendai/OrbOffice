@@ -3,7 +3,22 @@ const invoke = (...args) => {
   if (!api) throw new Error("OrbOffice must be run as a desktop application.");
   return api(...args);
 };
-const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"", findTruncated:false };
+const DEFAULT_PAGE_LAYOUT = Object.freeze({pageSize:"A4",orientation:"portrait",margin:"normal"});
+const FONT_FAMILIES = new Map([
+  ["arial, sans-serif","Arial, sans-serif"],
+  ["georgia, serif","Georgia, serif"],
+  ["times new roman, times, serif", "'Times New Roman', Times, serif"],
+  ["verdana, sans-serif","Verdana, sans-serif"],
+  ["courier new, monospace","'Courier New', monospace"],
+  ["trebuchet ms, sans-serif","'Trebuchet MS', sans-serif"]
+]);
+const FONT_SIZES = new Set(["8pt","9pt","10pt","11pt","12pt","14pt","16pt","18pt","20pt","24pt","28pt","32pt","36pt","48pt","72pt"]);
+const PAGE_DIMENSIONS = {
+  A4:{width:794,height:1123,printMargin:18},
+  Letter:{width:816,height:1056,printMargin:18}
+};
+const PAGE_MARGINS = {narrow:{pixels:45,millimeters:12},normal:{pixels:68,millimeters:18},wide:{pixels:95,millimeters:25}};
+const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"", findTruncated:false, savedRange:null };
 const el = {
   count:document.querySelector("#document-count"), sideCount:document.querySelector("#sidebar-count"),
   list:document.querySelector("#documents-container"), search:document.querySelector("#search-input"),
@@ -15,10 +30,17 @@ const el = {
   deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message"),
   findDialog:document.querySelector("#find-dialog"), findInput:document.querySelector("#find-input"),
   replaceInput:document.querySelector("#replace-input"), findStatus:document.querySelector("#find-status"),
-  exportDialog:document.querySelector("#export-dialog")
+  exportDialog:document.querySelector("#export-dialog"),
+  paper:document.querySelector(".writer-paper"),
+  fontFamily:document.querySelector("#font-family-select"),
+  fontSize:document.querySelector("#font-size-select"),
+  fontColor:document.querySelector("#font-color-input"),
+  pageSize:document.querySelector("#page-size-select"),
+  pageOrientation:document.querySelector("#page-orientation-select"),
+  pageMargin:document.querySelector("#page-margin-select")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
-const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
+const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","SPAN","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
 
 function toast(message) {
   el.toast.textContent = message;
@@ -38,6 +60,14 @@ function breadcrumb(value) { document.querySelector("#breadcrumb-current").textC
 function saveStatus(value,error=false) {
   document.querySelector("#save-state").textContent = value;
   document.querySelector("#save-state").classList.toggle("is-error",error);
+}
+function safeHexColor(value){
+  if(/^#[0-9a-f]{6}$/iu.test(value))return value.toLowerCase();
+  const rgb=value.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/iu);
+  if(!rgb)return "";
+  const channels=rgb.slice(1).map(Number);
+  if(channels.some(channel=>channel<0||channel>255))return "";
+  return "#"+channels.map(channel=>channel.toString(16).padStart(2,"0")).join("");
 }
 function cleanHtml(input) {
   const parsed = new DOMParser().parseFromString("<div>"+String(input||"")+"</div>","text/html");
@@ -64,12 +94,23 @@ function cleanHtml(input) {
     }
     if (["P","DIV","H1","H2","H3","BLOCKQUOTE"].includes(tag)) {
       const alignment=(node.style.textAlign||"").toLowerCase();
-      if (["left","center","right","justify"].includes(alignment)) {
-        safe.style.textAlign=alignment;
-      }
+      if (["left","center","right","justify"].includes(alignment)) safe.style.textAlign=alignment;
+    }
+    if(tag==="SPAN"){
+      const rawFamily=(node.style.fontFamily||"").replace(/["']/gu,"").toLowerCase().replace(/\s+/gu," ").trim();
+      const family=FONT_FAMILIES.get(rawFamily);
+      if(family)safe.style.fontFamily=family;
+      const size=(node.style.fontSize||"").toLowerCase();
+      if(FONT_SIZES.has(size))safe.style.fontSize=size;
+      const color=safeHexColor(node.style.color||"");
+      if(color)safe.style.color=color;
     }
     Array.from(node.childNodes).forEach(child=>visit(child,safe));
-    parent.append(safe);
+    if(tag==="SPAN"&&!safe.getAttribute("style")){
+      Array.from(safe.childNodes).forEach(child=>parent.append(child));
+    }else{
+      parent.append(safe);
+    }
   }
   Array.from(source.childNodes).forEach(child=>visit(child,output));
   return output.innerHTML;
