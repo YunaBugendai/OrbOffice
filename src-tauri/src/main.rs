@@ -650,6 +650,19 @@ mod tests {
     }
 
     #[test]
+    fn earlier_page_layouts_receive_empty_header_and_footer() {
+        let legacy_layout = serde_json::json!({
+            "pageSize": "A4",
+            "orientation": "portrait",
+            "margin": "normal"
+        });
+        let layout: DocumentPageLayout =
+            serde_json::from_value(legacy_layout).expect("older page layout should deserialize");
+        assert!(layout.header.is_empty());
+        assert!(layout.footer.is_empty());
+    }
+
+    #[test]
     fn old_documents_receive_default_page_layout() {
         let legacy = serde_json::json!({
             "format": DOCUMENT_FORMAT,
