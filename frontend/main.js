@@ -185,6 +185,15 @@ async function importDocument() {
   try { const imported=await invoke("import_document"); if(!imported)return; await loadDocuments(false); await openWriter(imported.id); }
   catch(error) { toast("Import failed: "+error); }
 }
+
+async function exportTextDocument() {
+  if (!state.activeDocument) return;
+  if (state.dirty) { await saveDocument(); if (state.dirty) return; }
+  try {
+    const result=await invoke("export_text_document",{title:el.title.value.trim(),content:el.editor.innerText||""});
+    if (result) toast("Text file exported.");
+  } catch(error) { toast("Text export failed: "+error); }
+}
 function showRename(item) {
   state.renameTarget=item; el.renameInput.value=item.title; el.renameDialog.showModal(); el.renameInput.focus(); el.renameInput.select();
 }
@@ -219,6 +228,7 @@ document.querySelector("#delete-confirm-button").addEventListener("click",confir
 el.search.addEventListener("input",renderDocuments);
 el.editor.addEventListener("input",markDirty); el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
+document.querySelector("#writer-export-button").addEventListener("click",exportTextDocument);
 document.querySelector("#writer-back-button").addEventListener("click",closeWriter);
 document.querySelectorAll(".writer-toolbar [data-command]").forEach(button=>button.addEventListener("click",()=>{
   el.editor.focus(); document.execCommand(button.dataset.command,false,button.dataset.value||null); markDirty();
