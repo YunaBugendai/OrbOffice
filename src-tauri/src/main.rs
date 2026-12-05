@@ -11,7 +11,7 @@ use std::{
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
 use zip::write::SimpleFileOptions;
-use zip::{CompressionMethod, ZipWriter};
+use zip::{CompressionMethod, ZipArchive, ZipWriter};
 
 const DOCUMENT_FORMAT: &str = "orb-office-document";
 const DOCUMENT_VERSION: u32 = 1;
@@ -43,7 +43,7 @@ impl Default for DocumentPageLayout {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct DocxExportParts {
     document_xml: String,
@@ -52,6 +52,14 @@ struct DocxExportParts {
     numbering_xml: String,
     header_xml: String,
     footer_xml: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct ImportedDocument {
+    id: String,
+    title: String,
+    docx_import: Option<DocxExportParts>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -366,13 +374,51 @@ fn create_document(app: AppHandle) -> Result<DocumentSummary, String> {
     Ok(summarize(&document, &path))
 }
 
+fn read_docx_part(
+    archive: &mut ZipArchive<fs::File>,
+    name: &str,
+    required: bool,
+) -> Result<String, String> {
+    let mut part = match archive.by_name(name) {
+        Ok(part) => part,
+        Err(error) if !required => return Ok(String::new()),
+        Err(error) => return Err(format!("The Word document is missing {name}: {error}")),
+    };
+    if part.size() > MAX_DOCUMENT_BYTES {
+        return Err(format!("The Word document part {name} exceeds the 16 MB import limit."));
+    }
+    let mut contents = String::new();
+    part.read_to_string(&mut contents)
+        .map_err(|error| format!("Could not read Word document part {name}: {error}"))?;
+    Ok(contents)
+}
+
+fn read_docx_parts(path: &Path) -> Result<DocxExportParts, String> {
+    let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
+    if metadata.len() > MAX_DOCUMENT_BYTES {
+        return Err("The Word document is larger than the current 16 MB import limit.".to_string());
+    }
+    let file = fs::File::open(path).map_err(|error| format!("Could not open the Word document: {error}"))?;
+    let mut archive = ZipArchive::new(file)
+        .map_err(|error| format!("The selected file is not a readable Word document: {error}"))?;
+
+    Ok(DocxExportParts {
+        document_xml: read_docx_part(&mut archive, "word/document.xml", true)?,
+        document_relationships_xml: read_docx_part(&mut archive, "word/_rels/document.xml.rels", false)?,
+        styles_xml: read_docx_part(&mut archive, "word/styles.xml", false)?,
+        numbering_xml: read_docx_part(&mut archive, "word/numbering.xml", false)?,
+        header_xml: read_docx_part(&mut archive, "word/header1.xml", false)?,
+        footer_xml: read_docx_part(&mut archive, "word/footer1.xml", false)?,
+    })
+}
+
 #[tauri::command]
-fn import_document(app: AppHandle) -> Result<Option<DocumentSummary>, String> {
+fn import_document(app: AppHandle) -> Result<Option<ImportedDocument>, String> {
     let Some(selected) = app
         .dialog()
         .file()
-        .set_title("Import an OrbOffice document")
-        .add_filter("OrbOffice document", &["orbdoc"])
+        .set_title("Import an OrbOffice or Word document")
+        .add_filter("Office documents", &["orbdoc", "docx"])
         .blocking_pick_file()
     else {
         return Ok(None);
@@ -381,18 +427,57 @@ fn import_document(app: AppHandle) -> Result<Option<DocumentSummary>, String> {
     let source = selected
         .into_path()
         .map_err(|error| format!("Could not access the selected file: {error}"))?;
-    let mut document = read_document_file(&source)?;
+    let extension = source.extension().and_then(|value| value.to_str()).unwrap_or("").to_ascii_lowercase();
 
-    // Import creates a private workspace copy. The selected source file is not changed.
+    if extension == "orbdoc" {
+        let mut document = read_document_file(&source)?;
+        // Import creates a private workspace copy; the selected source file is not changed.
+        let id = new_document_id();
+        let now = now_millis();
+        document.id = id.clone();
+        document.created_at = now;
+        document.modified_at = now;
+
+        let destination = document_path(&app, &id)?;
+        write_document_file(&destination, &document)?;
+        return Ok(Some(ImportedDocument {
+            id,
+            title: document.title,
+            docx_import: None,
+        }));
+    }
+
+    if extension != "docx" {
+        return Err("Choose an .orbdoc or .docx file.".to_string());
+    }
+
+    let docx_import = read_docx_parts(&source)?;
+    let source_title = source
+        .file_stem()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Imported Word document".to_string());
+    let title: String = safe_file_stem(&source_title).chars().take(80).collect();
+    let title = if title.is_empty() { "Imported Word document".to_string() } else { title };
     let id = new_document_id();
     let now = now_millis();
-    document.id = id.clone();
-    document.created_at = now;
-    document.modified_at = now;
-
+    let document = DocumentFile {
+        format: DOCUMENT_FORMAT.to_string(),
+        version: DOCUMENT_VERSION,
+        id: id.clone(),
+        title: title.clone(),
+        content: String::new(),
+        page_layout: DocumentPageLayout::default(),
+        created_at: now,
+        modified_at: now,
+    };
     let destination = document_path(&app, &id)?;
     write_document_file(&destination, &document)?;
-    Ok(Some(summarize(&document, &destination)))
+
+    Ok(Some(ImportedDocument {
+        id,
+        title,
+        docx_import: Some(docx_import),
+    }))
 }
 
 #[tauri::command]
