@@ -781,7 +781,7 @@ function markdownInline(node){
     case "A":{
       const href=node.getAttribute("href")||"";
       if(!/^(https?:|mailto:)/iu.test(href))return children;
-      return "["+children.replace(/([\[\]\\])/gu,"\\$1")+"]("+href.replace(/([)\\])/gu,"\\$1")+")";
+      return "["+children+"]("+href.replace(/([)\\])/gu,"\\$1")+")";
     }
     case "HR":
       return node.getAttribute("data-orb-page-break")==="true"
@@ -795,6 +795,7 @@ function markdownBlocks(node,depth=0){
   if(node.nodeType===Node.TEXT_NODE)return markdownEscapeText(node.nodeValue||"");
   if(node.nodeType!==Node.ELEMENT_NODE)return "";
   const tag=node.tagName;
+  if(["STRONG","B","EM","I","U","A","SPAN","BR"].includes(tag))return markdownInline(node);
   if(tag==="UL"||tag==="OL"){
     const items=Array.from(node.children).filter(child=>child.tagName==="LI");
     return items.map((item,index)=>{
@@ -818,7 +819,7 @@ function markdownBlocks(node,depth=0){
     const rows=Array.from(node.querySelectorAll("tr"));
     if(!rows.length)return "";
     const cellsFor=row=>Array.from(row.children).filter(cell=>["TH","TD"].includes(cell.tagName))
-      .map(cell=>Array.from(cell.childNodes).map(markdownInline).join("").replace(/\s*\n\s*/gu," ").replace(/\|/gu,"\\|").trim());
+      .map(cell=>Array.from(cell.childNodes).map(markdownInline).join("").replace(/\s*\n\s*/gu," ").trim());
     const firstCells=cellsFor(rows[0]);
     if(!firstCells.length)return "";
     const hasHeader=Array.from(rows[0].children).some(cell=>cell.tagName==="TH");
