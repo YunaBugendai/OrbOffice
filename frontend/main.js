@@ -1,4 +1,5 @@
 import { htmlToMarkdown } from "./markdown.js";
+import { buildDocxParts } from "./docx.js";
 
 const invoke = (...args) => {
   const api = window.__TAURI__?.core?.invoke;
@@ -494,7 +495,10 @@ document.querySelectorAll("[data-export-format]").forEach(button=>button.addEven
       format,
       content:cleanHtml(el.editor.innerHTML),
       plainText:el.editor.innerText||"",
-      markdown:htmlToMarkdown(el.editor)
+      markdown:htmlToMarkdown(el.editor),
+      docxParts:format==="docx"
+        ?buildDocxParts(el.editor,readPageLayout(),el.title.value.trim())
+        :null
     });
     if(result)toast("Exported to "+result);
   }catch(error){
