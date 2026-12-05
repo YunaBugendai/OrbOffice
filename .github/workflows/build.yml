@@ -42,6 +42,7 @@ jobs:
         run: |
           npm run test:markdown
           npm run test:docx
+          npm run test:search
 
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
