@@ -109,6 +109,7 @@ async function openWriter(id) {
     clearTimeout(state.saveTimer);
     state.activeDocument=item; state.dirty=false; state.saveFailed=false;
     el.title.value=item.title; el.editor.innerHTML=cleanHtml(item.content);
+    state.findQuery=""; state.findMatches=[]; state.findIndex=-1;
     updateWordCount(); saveStatus("Saved");
     el.workspace.hidden=true; el.writer.hidden=false;
     breadcrumb("Orb Write"); nav("write"); el.editor.focus();
@@ -275,7 +276,13 @@ document.querySelector("#refresh-button").addEventListener("click",()=>loadDocum
 document.querySelector("#rename-form").addEventListener("submit",saveRename);
 document.querySelector("#delete-confirm-button").addEventListener("click",confirmDelete);
 el.search.addEventListener("input",renderDocuments);
-el.editor.addEventListener("input",markDirty); el.title.addEventListener("input",markDirty);
+el.editor.addEventListener("input",()=>{
+  markDirty();
+  state.findQuery="";
+  state.findMatches=[];
+  state.findIndex=-1;
+});
+el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
 document.querySelector("#writer-back-button").addEventListener("click",closeWriter);
 const writerToolbar=document.querySelector(".writer-toolbar");
