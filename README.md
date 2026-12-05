@@ -21,7 +21,8 @@ For test builds before a tagged release, open [Actions → Desktop build](https:
 - Native desktop window powered by Tauri 2.
 - Plain HTML, CSS, and JavaScript frontend. No React, Vue, Vite, or frontend runtime framework.
 - **Orb Write:** local document editor with bold, italic, underline, headings, lists, quotes, paragraph alignment, indentation, links, tables, horizontal rules, find/replace, A4 print/PDF output, keyboard shortcuts, undo/redo, word count, and automatic saving.
-- Create, list, search, rename, import, edit, and delete OrbOffice documents.
+- Create, list, search, rename, import, export, edit, and delete OrbOffice documents.
+- Export Orb Write documents as editable .orbdoc files, plain .txt text, or standalone .html documents.
 - Documents are stored in the operating system's application-data directory.
 - Saves are written to a temporary file before replacing the current document.
 - The previous valid version is retained as a local recovery backup; OrbOffice attempts to restore it if the main document is missing or damaged.
