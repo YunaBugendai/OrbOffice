@@ -204,8 +204,17 @@ fn list_documents(app: AppHandle) -> Result<Vec<DocumentSummary>, String> {
         if file_name.ends_with(".orbdoc.bak") {
             let primary_name = file_name.trim_end_matches(".bak");
             let primary = path.with_file_name(primary_name);
-            if !primary.exists() && read_document_file_raw(&path).is_ok() {
-                let _ = fs::copy(&path, &primary);
+            if !primary.exists() {
+                if let Ok(document) = read_document_file_raw(&path) {
+                    // Include the recovered document in this listing even though read_dir
+                    // was opened before the primary file was restored.
+                    let summary_path = if fs::copy(&path, &primary).is_ok() {
+                        primary.as_path()
+                    } else {
+                        path.as_path()
+                    };
+                    documents.push(summarize(&document, summary_path));
+                }
             }
             continue;
         }
