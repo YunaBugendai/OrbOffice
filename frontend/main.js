@@ -286,6 +286,10 @@ el.editor.addEventListener("input",()=>{
 });
 el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
+document.querySelector("#writer-print-button").addEventListener("click",()=>{
+  if(el.findDialog.open)el.findDialog.close();
+  window.print();
+});
 document.querySelector("#writer-back-button").addEventListener("click",closeWriter);
 const writerToolbar=document.querySelector(".writer-toolbar");
 writerToolbar.querySelectorAll("button").forEach(button=>{
@@ -521,6 +525,7 @@ document.addEventListener("keydown",event=>{
   if(!modifier)return;
   const key=event.key.toLowerCase();
   if(key==="s"){event.preventDefault();saveDocument();return;}
+  if(key==="p"){event.preventDefault();if(el.findDialog.open)el.findDialog.close();window.print();return;}
   if(key==="f"){event.preventDefault();openFindDialog(false);return;}
   if(key==="h"){event.preventDefault();openFindDialog(true);return;}
   if(!el.editor.contains(document.activeElement))return;
