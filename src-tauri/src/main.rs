@@ -40,6 +40,40 @@ struct DocumentSummary {
     size_bytes: u64,
 }
 
+fn safe_file_stem(title: &str) -> String {
+    let cleaned: String = title
+        .chars()
+        .map(|character| {
+            if character.is_control() || ['<', '>', ':', '"', '/', '\\', '|', '?', '*'].contains(&character) {
+                '_'
+            } else {
+                character
+            }
+        })
+        .collect();
+    let cleaned = cleaned.trim_matches(|character: char| character == ' ' || character == '.');
+    if cleaned.is_empty() {
+        "Untitled document".to_string()
+    } else {
+        cleaned.to_string()
+    }
+}
+
+fn escape_html_text(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for character in value.chars() {
+        match character {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&#39;"),
+            _ => escaped.push(character),
+        }
+    }
+    escaped
+}
+
 fn now_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -345,6 +379,79 @@ fn update_document(
     write_document_file(&path, &document)?;
     Ok(summarize(&document, &path))
 }
+#[tauri::command]
+async fn export_document(
+    app: AppHandle,
+    id: String,
+    format: String,
+    content: String,
+    plain_text: String,
+) -> Result<Option<String>, String> {
+    let path = document_path(&app, &id)?;
+    let mut document = read_document_file(&path)?;
+    if document.id != id {
+        return Err("The document identifier does not match its file.".to_string());
+    }
+
+    // The frontend supplies content after applying the same sanitizer used by local saves.
+    document.content = content;
+    validate_document(&document)?;
+
+    let extension;
+    let filter_name;
+    let bytes = match format.as_str() {
+        "orbdoc" => {
+            extension = "orbdoc";
+            filter_name = "OrbOffice document";
+            serde_json::to_vec_pretty(&document).map_err(|error| error.to_string())?
+        }
+        "txt" => {
+            extension = "txt";
+            filter_name = "Plain text";
+            plain_text.into_bytes()
+        }
+        "html" => {
+            extension = "html";
+            filter_name = "HTML document";
+            let title = escape_html_text(&document.title);
+            format!(
+                "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>{title}</title>\n<style>body{{max-width:820px;margin:48px auto;padding:0 28px;font:16px/1.65 system-ui,Arial,sans-serif;color:#222}}h1,h2,h3{{line-height:1.25}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #bbb;padding:7px;text-align:left}}blockquote{{border-left:3px solid #888;margin-left:0;padding-left:16px;color:#555}}</style>\n</head>\n<body>\n<h1>{title}</h1>\n{}\n</body>\n</html>\n",
+                document.content
+            )
+            .into_bytes()
+        }
+        _ => return Err("Unsupported export format.".to_string()),
+    };
+
+    if bytes.len() as u64 > MAX_DOCUMENT_BYTES {
+        return Err("The exported file is larger than the current 16 MB limit.".to_string());
+    }
+
+    let default_name = format!("{}.{}", safe_file_stem(&document.title), extension);
+    let Some(selected) = app
+        .dialog()
+        .file()
+        .set_title("Export Orb Write document")
+        .set_file_name(&default_name)
+        .add_filter(filter_name, &[extension])
+        .blocking_save_file()
+    else {
+        return Ok(None);
+    };
+
+    let mut destination = selected
+        .into_path()
+        .map_err(|error| format!("Could not access the selected export path: {error}"))?;
+    let selected_extension = destination.extension().and_then(|value| value.to_str());
+    if !selected_extension.is_some_and(|value| value.eq_ignore_ascii_case(extension)) {
+        destination.set_extension(extension);
+    }
+
+    fs::write(&destination, bytes)
+        .map_err(|error| format!("Could not export the document: {error}"))?;
+    Ok(Some(destination.display().to_string()))
+}
+
 
 fn main() {
     tauri::Builder::default()
@@ -355,6 +462,7 @@ fn main() {
             import_document,
             read_document,
             update_document,
+            export_document,
             rename_document,
             delete_document
         ])
@@ -394,6 +502,20 @@ mod tests {
         if let Some(parent) = path.parent() {
             let _ = fs::remove_dir_all(parent);
         }
+    }
+
+    #[test]
+    fn filename_stem_removes_path_and_windows_reserved_characters() {
+        assert_eq!(safe_file_stem("Project: notes/2026?"), "Project_ notes_2026_");
+        assert_eq!(safe_file_stem("...  "), "Untitled document");
+    }
+
+    #[test]
+    fn html_title_escaping_prevents_markup_injection() {
+        assert_eq!(
+            escape_html_text("<Orb & \"Write\">"),
+            "&lt;Orb &amp; &quot;Write&quot;&gt;"
+        );
     }
 
     #[test]
