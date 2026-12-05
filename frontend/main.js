@@ -183,7 +183,7 @@ function applyPageLayout(layout=DEFAULT_PAGE_LAYOUT){
   el.pageFooter.value=typeof layout.footer==="string"?layout.footer.slice(0,120):"";
   el.proofingLanguage.value=["auto","en-US","tr-TR","de-DE","fr-FR","es-ES"].includes(layout.proofingLanguage)
     ?layout.proofingLanguage:"auto";
-  if(el.proofingLanguage.value==="auto")el.editor.removeAttribute("lang");
+  if(el.proofingLanguage.value==="auto")el.editor.lang="und";
   else el.editor.lang=el.proofingLanguage.value;
   el.editor.spellcheck=true;
   el.printHeader.textContent=el.pageHeader.value;
