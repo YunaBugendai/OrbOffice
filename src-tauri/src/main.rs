@@ -636,6 +636,20 @@ mod tests {
     }
 
     #[test]
+    fn page_header_and_footer_text_are_bounded() {
+        let mut layout = DocumentPageLayout::default();
+        layout.header = "H".repeat(121);
+        assert!(validate_page_layout(&layout).is_err());
+
+        layout.header = "Valid header".to_string();
+        layout.footer = "Line one\\nLine two".to_string();
+        assert!(validate_page_layout(&layout).is_err());
+
+        layout.footer = "Valid footer".to_string();
+        assert!(validate_page_layout(&layout).is_ok());
+    }
+
+    #[test]
     fn old_documents_receive_default_page_layout() {
         let legacy = serde_json::json!({
             "format": DOCUMENT_FORMAT,
