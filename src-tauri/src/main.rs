@@ -23,6 +23,10 @@ struct DocumentPageLayout {
     page_size: String,
     orientation: String,
     margin: String,
+    #[serde(default)]
+    header: String,
+    #[serde(default)]
+    footer: String,
 }
 
 impl Default for DocumentPageLayout {
@@ -31,6 +35,8 @@ impl Default for DocumentPageLayout {
             page_size: "A4".to_string(),
             orientation: "portrait".to_string(),
             margin: "normal".to_string(),
+            header: String::new(),
+            footer: String::new(),
         }
     }
 }
@@ -153,6 +159,13 @@ fn validate_page_layout(layout: &DocumentPageLayout) -> Result<(), String> {
     }
     if !["narrow", "normal", "wide"].contains(&layout.margin.as_str()) {
         return Err("The document contains unsupported page margins.".to_string());
+    }
+    if layout.header.chars().count() > 120
+        || layout.footer.chars().count() > 120
+        || layout.header.chars().any(char::is_control)
+        || layout.footer.chars().any(char::is_control)
+    {
+        return Err("Header and footer text must be 120 characters or fewer and contain no control characters.".to_string());
     }
     Ok(())
 }
