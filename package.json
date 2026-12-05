@@ -7,7 +7,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "test:markdown": "node --test tests/markdown.test.js",
-    "test:docx": "node --test tests/docx.test.js"
+    "test:docx": "node --test tests/docx.test.js",
+    "test:search": "node --test tests/search.test.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
