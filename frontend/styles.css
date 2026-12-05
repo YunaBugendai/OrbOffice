@@ -206,6 +206,7 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .toolbar-select{height:30px;max-width:112px;padding:0 7px;border:1px solid #e9eaf1;border-radius:6px;background:#fff;color:#555970;font:11px system-ui,sans-serif}
 .font-family-select{width:132px}
 .font-size-select{width:62px}
+.line-spacing-select{width:86px}
 .toolbar-select:focus-visible{outline:2px solid rgba(99,91,223,.35);outline-offset:1px}
 .color-control{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid #e9eaf1;border-radius:6px;background:#fff;cursor:pointer}
 .color-control input{width:19px;height:19px;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer}
