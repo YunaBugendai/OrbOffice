@@ -14,7 +14,8 @@ const el = {
   renameDialog:document.querySelector("#rename-dialog"), renameInput:document.querySelector("#rename-input"),
   deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message"),
   findDialog:document.querySelector("#find-dialog"), findInput:document.querySelector("#find-input"),
-  replaceInput:document.querySelector("#replace-input"), findStatus:document.querySelector("#find-status")
+  replaceInput:document.querySelector("#replace-input"), findStatus:document.querySelector("#find-status"),
+  exportDialog:document.querySelector("#export-dialog")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
 const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
@@ -288,6 +289,28 @@ el.editor.addEventListener("input",()=>{
 });
 el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
+document.querySelector("#writer-export-button").addEventListener("click",()=>{
+  el.exportDialog.showModal();
+});
+document.querySelectorAll("[data-export-format]").forEach(button=>button.addEventListener("click",async()=>{
+  const format=button.dataset.exportFormat;
+  el.exportDialog.close();
+  if(!(await ensureCurrentDocumentSaved())){
+    toast("Your document could not be saved. Export was cancelled.");
+    return;
+  }
+  try{
+    const result=await invoke("export_document",{
+      id:state.activeDocument.id,
+      format,
+      content:cleanHtml(el.editor.innerHTML),
+      plainText:el.editor.innerText||""
+    });
+    if(result)toast("Exported to "+result);
+  }catch(error){
+    toast("Export failed: "+error);
+  }
+}));
 document.querySelector("#writer-print-button").addEventListener("click",()=>{
   if(el.findDialog.open)el.findDialog.close();
   window.print();
