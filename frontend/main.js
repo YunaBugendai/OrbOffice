@@ -21,7 +21,7 @@ const PAGE_DIMENSIONS = {
   Letter:{width:816,height:1056,printMargin:18}
 };
 const PAGE_MARGINS = {narrow:{pixels:45,millimeters:12},normal:{pixels:68,millimeters:18},wide:{pixels:95,millimeters:25}};
-const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"", findTruncated:false, savedRange:null };
+const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"", findTruncated:false, findCaseSensitive:true, findWholeWord:false, savedRange:null };
 const el = {
   count:document.querySelector("#document-count"), sideCount:document.querySelector("#sidebar-count"),
   list:document.querySelector("#documents-container"), search:document.querySelector("#search-input"),
@@ -33,6 +33,8 @@ const el = {
   deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message"),
   findDialog:document.querySelector("#find-dialog"), findInput:document.querySelector("#find-input"),
   replaceInput:document.querySelector("#replace-input"), findStatus:document.querySelector("#find-status"),
+  findCaseSensitive:document.querySelector("#find-case-sensitive"),
+  findWholeWord:document.querySelector("#find-whole-word"),
   exportDialog:document.querySelector("#export-dialog"),
   paper:document.querySelector(".writer-paper"),
   fontFamily:document.querySelector("#font-family-select"),
@@ -645,7 +647,7 @@ function nearestTextBlock(node){
   return el.editor;
 }
 
-function collectFindMatches(query){
+function collectFindMatches(query,caseSensitive=true,wholeWord=false){
   state.findTruncated=false;
   if(!query)return [];
   const walker=document.createTreeWalker(el.editor,NodeFilter.SHOW_TEXT);
@@ -664,18 +666,25 @@ function collectFindMatches(query){
     previousBlock=block;
   }
 
+  const escaped=query.replace(/[.*+?^$(){}|[\]\\]/gu,"\\$&");
+  const flags=caseSensitive?"gu":"giu";
+  const pattern=wholeWord
+    ?"(?<![\\p{L}\\p{N}_])"+escaped+"(?![\\p{L}\\p{N}_])"
+    :escaped;
+  let matcher;
+  try{matcher=new RegExp(pattern,flags);}catch{return [];}
   const matches=[];
   const maxMatches=10000;
   let startSegmentIndex=0;
   let endSegmentIndex=0;
-  let cursor=0;
-  let position;
-  while((position=text.indexOf(query,cursor))!==-1){
+  let match;
+  while((match=matcher.exec(text))!==null){
     if(matches.length>=maxMatches){
       state.findTruncated=true;
       break;
     }
-    const end=position+query.length;
+    const position=match.index;
+    const end=position+match[0].length;
     while(startSegmentIndex<segments.length&&position>=segments[startSegmentIndex].end){
       startSegmentIndex++;
     }
@@ -692,7 +701,6 @@ function collectFindMatches(query){
         endOffset:end-endSegment.start
       });
     }
-    cursor=position+Math.max(1,query.length);
   }
   return matches;
 }
@@ -735,9 +743,10 @@ function findNextMatch(){
     el.findStatus.textContent="Enter text to search.";
     return;
   }
-  if(query!==state.findQuery){
-    state.findQuery=query;
-    state.findMatches=collectFindMatches(query);
+  const searchKey=JSON.stringify([query,el.findCaseSensitive.checked,el.findWholeWord.checked]);
+  if(searchKey!==state.findQuery){
+    state.findQuery=searchKey;
+    state.findMatches=collectFindMatches(query,el.findCaseSensitive.checked,el.findWholeWord.checked);
     state.findIndex=-1;
   }
   if(!state.findMatches.length){
@@ -757,7 +766,8 @@ function replaceCurrentMatch(){
     el.findStatus.textContent="Enter text to search.";
     return;
   }
-  if(query!==state.findQuery||state.findIndex<0||!state.findMatches[state.findIndex]){
+  const searchKey=JSON.stringify([query,el.findCaseSensitive.checked,el.findWholeWord.checked]);
+  if(searchKey!==state.findQuery||state.findIndex<0||!state.findMatches[state.findIndex]){
     findNextMatch();
     if(!state.findMatches.length||state.findIndex<0||!state.findMatches[state.findIndex])return;
   }
@@ -779,7 +789,7 @@ function replaceAllMatches(){
     el.findStatus.textContent="Enter text to search.";
     return;
   }
-  const matches=collectFindMatches(query);
+  const matches=collectFindMatches(query,el.findCaseSensitive.checked,el.findWholeWord.checked);
   if(state.findTruncated){
     el.findStatus.textContent="More than 10,000 matches. Narrow the search before using Replace all.";
     return;
@@ -834,13 +844,16 @@ function openDocumentOutline(){
 
 writerToolbar.querySelector('[data-action="outline"]').addEventListener("click",openDocumentOutline);
 writerToolbar.querySelector('[data-action="find"]').addEventListener("click",()=>openFindDialog(false));
-el.findInput.addEventListener("input",()=>{
+const resetFindOptions=()=>{
   state.findQuery="";
   state.findMatches=[];
   state.findIndex=-1;
   state.findTruncated=false;
-  el.findStatus.textContent=el.findInput.value?"Ready to search.":"Enter text to search.";
-});
+  el.findStatus.textContent=el.findInput.value?"Search options changed. Find again.":"Enter text to search.";
+};
+el.findInput.addEventListener("input",resetFindOptions);
+el.findCaseSensitive.addEventListener("change",resetFindOptions);
+el.findWholeWord.addEventListener("change",resetFindOptions);
 document.querySelector("#find-next-button").addEventListener("click",findNextMatch);
 document.querySelector("#replace-one-button").addEventListener("click",replaceCurrentMatch);
 document.querySelector("#replace-all-button").addEventListener("click",replaceAllMatches);
