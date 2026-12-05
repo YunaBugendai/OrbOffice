@@ -68,14 +68,23 @@ function inlineRuns(node, state, links) {
   if (tag === "U") next.underline = true;
   if (tag === "SPAN") {
     const style = node.style || {};
-    const family = (style.fontFamily || "").replace(/["']/gu, "").trim();
+    const family = (style.fontFamily || "").replace(/["']/gu, "").split(",")[0].trim();
     if (["Arial", "Georgia", "Times New Roman", "Verdana", "Courier New", "Trebuchet MS"].includes(family)) {
       next.font = family;
     }
     const size = (style.fontSize || "").toLowerCase();
     if (/^(?:8|9|10|11|12|14|16|18|20|24|28|32|36|48|72)pt$/u.test(size)) next.size = size;
-    const color = (style.color || "").replace("#", "");
-    if (/^[0-9a-f]{6}$/iu.test(color)) next.color = color;
+    const rawColor = style.color || "";
+    const hexColor = rawColor.match(/^#?([0-9a-f]{6})$/iu);
+    const rgbColor = rawColor.match(/^rgb\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*\)$/iu);
+    if (hexColor) {
+      next.color = hexColor[1];
+    } else if (rgbColor) {
+      const channels = rgbColor.slice(1).map(Number);
+      if (channels.every(value => value >= 0 && value <= 255)) {
+        next.color = channels.map(value => value.toString(16).padStart(2, "0")).join("");
+      }
+    }
   }
   return Array.from(node.childNodes || []).map(child => inlineRuns(child, next, links)).join("");
 }
@@ -125,14 +134,17 @@ function listParagraph(item, links, numId, depth) {
 function tableBlock(node, links) {
   const rows = Array.from(node.querySelectorAll?.("tr") || []);
   if (!rows.length) return "";
-  const output = ['<w:tbl><w:tblPr><w:tblBorders>' +
+  const columnCount = Math.max(1, ...rows.map(row => Array.from(row.children || []).filter(cell => ["TD", "TH"].includes(cell.tagName)).length));
+  const columnWidth = Math.floor(9000 / columnCount);
+  const grid = Array.from({ length: columnCount }, () => '<w:gridCol w:w="' + columnWidth + '"/>').join("");
+  const output = ['<w:tbl><w:tblPr><w:tblW w:w="0" w:type="auto"/><w:tblBorders>' +
     '<w:top w:val="single" w:sz="4" w:color="B7B7C5"/>' +
     '<w:left w:val="single" w:sz="4" w:color="B7B7C5"/>' +
     '<w:bottom w:val="single" w:sz="4" w:color="B7B7C5"/>' +
     '<w:right w:val="single" w:sz="4" w:color="B7B7C5"/>' +
     '<w:insideH w:val="single" w:sz="4" w:color="B7B7C5"/>' +
     '<w:insideV w:val="single" w:sz="4" w:color="B7B7C5"/>' +
-    '</w:tblBorders></w:tblPr>'];
+    '</w:tblBorders></w:tblPr><w:tblGrid>' + grid + '</w:tblGrid>'];
   rows.forEach(row => {
     output.push("<w:tr>");
     Array.from(row.children || []).filter(cell => ["TD", "TH"].includes(cell.tagName)).forEach(cell => {
@@ -150,6 +162,11 @@ function tableBlock(node, links) {
 }
 
 function blocks(node, links, depth = 0) {
+  if (node.nodeType === 3) {
+    const value = node.nodeValue || "";
+    if (!value.trim()) return "";
+    return "<w:p><w:r><w:t xml:space=\"preserve\">" + xmlEscape(value) + "</w:t></w:r></w:p>";
+  }
   if (node.nodeType !== 1) return "";
   const tag = node.tagName;
   if (tag === "UL" || tag === "OL") {
