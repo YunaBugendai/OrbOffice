@@ -93,7 +93,7 @@ function cleanHtml(input) {
         } catch {}
       }
     }
-    if (["P","DIV","H1","H2","H3","BLOCKQUOTE"].includes(tag)) {
+    if (["P","DIV","H1","H2","H3","LI","TD","TH","BLOCKQUOTE"].includes(tag)) {
       const alignment=(node.style.textAlign||"").toLowerCase();
       if (["left","center","right","justify"].includes(alignment)) safe.style.textAlign=alignment;
       const lineHeight=(node.style.lineHeight||"").trim();
