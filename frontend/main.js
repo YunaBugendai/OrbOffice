@@ -397,9 +397,13 @@ function selectFindMatch(match){
 function openFindDialog(replace=false){
   if(!state.activeDocument)return;
   if(!el.findDialog.open)el.findDialog.show();
-  if(replace)el.replaceInput.focus();
-  else el.findInput.focus();
-  el.findInput.select();
+  if(replace){
+    el.replaceInput.focus();
+    el.replaceInput.select();
+  }else{
+    el.findInput.focus();
+    el.findInput.select();
+  }
 }
 
 function findNextMatch(){
@@ -438,11 +442,12 @@ function replaceCurrentMatch(){
   const match=state.findMatches[state.findIndex];
   const range=rangeForMatch(match);
   range.deleteContents();
-  const replacement=document.createTextNode(el.replaceInput.value);
-  range.insertNode(replacement);
+  range.insertNode(document.createTextNode(el.replaceInput.value));
   markDirty();
   state.findQuery="";
-  findNextMatch();
+  state.findMatches=[];
+  state.findIndex=-1;
+  el.findStatus.textContent="Replaced one occurrence. Select Find next to continue.";
 }
 
 function replaceAllMatches(){
