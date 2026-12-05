@@ -642,7 +642,7 @@ mod tests {
         assert!(validate_page_layout(&layout).is_err());
 
         layout.header = "Valid header".to_string();
-        layout.footer = "Line one\\nLine two".to_string();
+        layout.footer = "Line one\nLine two".to_string();
         assert!(validate_page_layout(&layout).is_err());
 
         layout.footer = "Valid footer".to_string();
