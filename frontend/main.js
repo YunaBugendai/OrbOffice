@@ -589,6 +589,15 @@ document.querySelector("#header-footer-form").addEventListener("submit",event=>{
   }
   el.headerFooterDialog.close();
 });
+el.headerFooterDialog.addEventListener("close",()=>{
+  const layout=state.activeDocument?.pageLayout||DEFAULT_PAGE_LAYOUT;
+  el.pageHeader.value=layout.header||"";
+  el.pageFooter.value=layout.footer||"";
+  el.printHeader.textContent=el.pageHeader.value;
+  el.printFooter.textContent=el.pageFooter.value;
+  el.printHeader.hidden=!el.pageHeader.value;
+  el.printFooter.hidden=!el.pageFooter.value;
+});
 
 function nearestTextBlock(node){
   let element=node?.parentElement;
