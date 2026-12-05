@@ -23,7 +23,8 @@ For test builds before a tagged release, open [Actions → Desktop build](https:
 - **Orb Write:** local document editor with bold, italic, underline, selectable fonts and point sizes, text color, line spacing, headings, lists, quotes, paragraph alignment, indentation, links, tables, horizontal rules, manual page breaks, repeating print headers and footers, find/replace, heading-based document outline, A4/Letter page layout, print/PDF output, OrbOffice/Markdown/HTML/plain-text export, keyboard shortcuts, undo/redo, word count, and automatic saving.
 - Create, list, search, rename, import, export, edit, and delete OrbOffice documents; import existing `.orbdoc` and `.docx` files into a private workspace copy.
 - Export Orb Write documents as editable `.orbdoc` files, Microsoft Word `.docx` files, plain `.txt` text, Markdown `.md` files, or standalone `.html` documents.
-- Page size, orientation, and margins are stored per document; older documents default to A4 portrait with normal margins.
+- Page size, orientation, margins, repeating headers and footers, and proofing language are stored per document; older documents default to A4 portrait with normal margins and automatic spellcheck language.
+- Proofing language supports automatic/system, English, Turkish, German, French, or Spanish and is retained through Word import/export.
 - Documents are stored in the operating system's application-data directory.
 - Saves are written to a temporary file before replacing the current document.
 - The previous valid version is retained as a local recovery backup; OrbOffice attempts to restore it if the main document is missing or damaged.
