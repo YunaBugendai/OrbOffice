@@ -5,7 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "test:markdown": "node --test tests/markdown.test.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.0.0"
