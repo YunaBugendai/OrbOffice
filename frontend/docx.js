@@ -501,16 +501,69 @@ export function docxImportToHtml(parts) {
   const links = relationshipMap(parts.documentRelationshipsXml || "");
   const numbers = numberingMap(parts.numberingXml || "");
   const html = [];
-  let listType = "";
-  let listLevel = 0;
-  let listItems = [];
+  let listRoot = null;
+  let listStack = [];
+
+  const renderList = list => {
+    const items = list.items.map(item =>
+      "<li>" + item.html + item.children.map(renderList).join("") + "</li>"
+    ).join("");
+    return "<" + list.type + ">" + items + "</" + list.type + ">";
+  };
 
   const flushList = () => {
-    if (!listItems.length) return;
-    html.push("<" + listType + ">" + listItems.map(item => "<li>" + item + "</li>").join("") + "</" + listType + ">");
-    listItems = [];
-    listType = "";
-    listLevel = 0;
+    if (listRoot) html.push(renderList(listRoot));
+    listRoot = null;
+    listStack = [];
+  };
+
+  const appendListItem = info => {
+    const requestedLevel = Math.max(0, Math.min(8, info.level));
+    const item = {
+      html: info.html.replace(/^<[^>]+>|<\\/[^>]+>$/gu, ""),
+      children: []
+    };
+
+    if (!listRoot) {
+      listRoot = { type: info.listType, items: [] };
+      listStack = [listRoot];
+    }
+
+    if (requestedLevel === 0) {
+      if (listRoot.type !== info.listType) {
+        flushList();
+        listRoot = { type: info.listType, items: [] };
+      }
+      listStack = [listRoot];
+    } else {
+      while (listStack.length > requestedLevel + 1) listStack.pop();
+      while (listStack.length < requestedLevel + 1) {
+        const parent = listStack[listStack.length - 1];
+        const parentItem = parent?.items[parent.items.length - 1];
+        if (!parentItem) break;
+        const nested = { type: info.listType, items: [] };
+        parentItem.children.push(nested);
+        listStack.push(nested);
+      }
+
+      const current = listStack[listStack.length - 1];
+      if (current && current.type !== info.listType) {
+        const parent = listStack[listStack.length - 2];
+        const parentItem = parent?.items[parent.items.length - 1];
+        if (parentItem) {
+          const nested = { type: info.listType, items: [] };
+          parentItem.children.push(nested);
+          listStack[listStack.length - 1] = nested;
+        } else {
+          flushList();
+          listRoot = { type: info.listType, items: [] };
+          listStack = [listRoot];
+        }
+      }
+    }
+
+    const target = listStack[listStack.length - 1] || listRoot;
+    target.items.push(item);
   };
 
   Array.from(body.children || []).forEach(child => {
@@ -518,10 +571,7 @@ export function docxImportToHtml(parts) {
     if (child.localName === "p") {
       const info = paragraphInfo(child, links, numbers);
       if (info.listType) {
-        if (listType !== info.listType || (listItems.length && listLevel !== info.level)) flushList();
-        listType = info.listType;
-        listLevel = info.level;
-        listItems.push(info.html.replace(/^<[^>]+>|<\/[^>]+>$/gu, ""));
+        appendListItem(info);
       } else {
         flushList();
         html.push(info.html);
@@ -532,7 +582,6 @@ export function docxImportToHtml(parts) {
     }
   });
   flushList();
-
   const section = wordChild(body, "sectPr") || word.getElementsByTagNameNS(WML, "sectPr")[0];
   const header = normalizeImportedPageLabel(readPartText(parts.headerXml || "", "header"));
   const footer = normalizeImportedPageLabel(readPartText(parts.footerXml || "", "footer"));
