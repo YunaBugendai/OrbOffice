@@ -284,6 +284,7 @@ el.editor.addEventListener("input",()=>{
   state.findMatches=[];
   state.findIndex=-1;
   state.findTruncated=false;
+  if(el.findDialog.open)el.findStatus.textContent="Document changed. Search again.";
 });
 el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
@@ -467,7 +468,7 @@ function replaceCurrentMatch(){
   }
   if(query!==state.findQuery||state.findIndex<0||!state.findMatches[state.findIndex]){
     findNextMatch();
-    return;
+    if(!state.findMatches.length||state.findIndex<0||!state.findMatches[state.findIndex])return;
   }
   const match=state.findMatches[state.findIndex];
   const range=rangeForMatch(match);
