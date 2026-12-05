@@ -205,6 +205,10 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-editor h3{margin:14px 0 7px;color:#292b42;font-size:17px}
 .writer-editor hr{margin:16px 0;border:0;border-top:1px solid #dfe1eb}
 .writer-editor a{color:#5d55d2;text-decoration:underline;text-underline-offset:2px}
+.writer-editor table{width:100%;margin:14px 0;border-collapse:collapse;table-layout:fixed}
+.writer-editor th,.writer-editor td{min-width:55px;height:34px;padding:6px 9px;border:1px solid #dfe1eb;text-align:left;vertical-align:top}
+.writer-editor th{background:#f5f5fa;color:#46495f;font-weight:700}
+.writer-editor td:focus,.writer-editor th:focus{outline:2px solid rgba(99,91,223,.2);outline-offset:-2px}
 .writer-paper{min-height:0;flex:1 1 auto;overflow:auto;padding:23px;border:1px solid #e9eaf1;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(35,36,72,.04)}
 .writer-editor{max-width:850px;min-height:100%;margin:0 auto;outline:0;color:#33364b;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
 .writer-editor:empty:before{content:attr(data-placeholder);color:#b0b2bf;pointer-events:none}
