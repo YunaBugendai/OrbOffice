@@ -205,6 +205,7 @@
           </div>
           <span class="toolbar-divider"></span>
           <div class="toolbar-group" aria-label="Insert and history">
+            <button type="button" data-action="outline" title="Document outline" aria-label="Document outline">Outline</button>
             <button type="button" data-action="find" title="Find and replace" aria-label="Find and replace">Find</button>
             <button type="button" data-action="link" title="Insert link" aria-label="Insert link">Link</button>
             <button type="button" data-command="unlink" title="Remove link" aria-label="Remove link">Unlink</button>
@@ -286,6 +287,18 @@
         <button class="button button-primary" type="submit">Apply</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="modal outline-dialog" id="outline-dialog" aria-labelledby="outline-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · NAVIGATION</span>
+        <button class="modal-close" type="button" data-close="outline-dialog" aria-label="Close document outline">×</button>
+      </div>
+      <h2 id="outline-dialog-title">Document outline</h2>
+      <p>Navigate using the headings in this document.</p>
+      <div id="outline-list" class="outline-list" role="list"></div>
+    </div>
   </dialog>
 
   <dialog class="modal find-dialog" id="find-dialog" aria-labelledby="find-dialog-title">
