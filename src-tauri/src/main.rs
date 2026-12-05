@@ -487,8 +487,20 @@ async fn export_document(
             extension = "html";
             filter_name = "HTML document";
             let title = escape_html_text(&document.title);
+            let header = escape_html_text(&document.page_layout.header);
+            let footer = escape_html_text(&document.page_layout.footer);
+            let header_markup = if header.is_empty() {
+                String::new()
+            } else {
+                format!("<header class=\"orb-header\">{header}</header>\\n")
+            };
+            let footer_markup = if footer.is_empty() {
+                String::new()
+            } else {
+                format!("<footer class=\"orb-footer\">{footer}</footer>\\n")
+            };
             format!(
-                "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"UTF-8\">\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\n<title>{title}</title>\n<style>body{{max-width:820px;margin:48px auto;padding:0 28px;font:16px/1.65 system-ui,Arial,sans-serif;color:#222}}h1,h2,h3{{line-height:1.25}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #bbb;padding:7px;text-align:left}}blockquote{{border-left:3px solid #888;margin-left:0;padding-left:16px;color:#555}}hr[data-orb-page-break="true"]{{break-before:page;page-break-before:always;border:0;height:0}}</style>\n</head>\n<body>\n<h1>{title}</h1>\n{}\n</body>\n</html>\n",
+                "<!doctype html>\\n<html lang=\"en\">\\n<head>\\n<meta charset=\"UTF-8\">\\n<meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">\\n<title>{title}</title>\\n<style>body{{max-width:820px;margin:48px auto;padding:0 28px;font:16px/1.65 system-ui,Arial,sans-serif;color:#222}}h1,h2,h3{{line-height:1.25}}table{{width:100%;border-collapse:collapse}}th,td{{border:1px solid #bbb;padding:7px;text-align:left}}blockquote{{border-left:3px solid #888;margin-left:0;padding-left:16px;color:#555}}hr[data-orb-page-break=\"true\"]{{break-before:page;page-break-before:always;border:0;height:0}}.orb-header,.orb-footer{{color:#666;font-size:12px;text-align:center;margin:0 0 24px}}.orb-footer{{margin:24px 0 0}}</style>\\n</head>\\n<body>\\n{header_markup}<h1>{title}</h1>\\n{}\\n{footer_markup}</body>\\n</html>\\n",
                 document.content
             )
             .into_bytes()
