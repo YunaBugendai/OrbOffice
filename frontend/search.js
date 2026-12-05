@@ -2,7 +2,7 @@ const WORD_CHARACTER = /[\\p{L}\\p{N}_]/u;
 
 function escapeRegExp(value) {
   return Array.from(value, character =>
-    ".\\\\^$|?*+()[]{}".includes(character) ? "\\\\" + character : character
+    ".\\^$|?*+()[]{}".includes(character) ? "\\" + character : character
   ).join("");
 }
 
