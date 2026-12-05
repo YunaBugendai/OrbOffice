@@ -54,13 +54,15 @@ test("builds page dimensions, margins, and repeating headers and footers", () =>
     orientation: "landscape",
     margin: "wide",
     header: "Internal & confidential",
-    footer: "Draft <not final>"
+    footer: "Draft <not final>",
+    proofingLanguage: "tr-TR"
   });
 
   assert.match(parts.documentXml, /w:pgSz w:w="15840" w:h="12240" w:orient="landscape"/);
   assert.match(parts.documentXml, /w:pgMar w:top="1417"/);
   assert.match(parts.headerXml, /Internal &amp; confidential/);
   assert.match(parts.footerXml, /Draft &lt;not final&gt;/);
+  assert.match(parts.stylesXml, /w:lang w:val="tr-TR"/);
 });
 
 test("writes list numbering, tables, and page breaks", () => {
@@ -192,6 +194,7 @@ test("imports Word headings, hyperlinks, and page settings into editor HTML", ()
     assert.equal(imported.pageLayout.margin, "normal");
     assert.equal(imported.pageLayout.header, "Internal header");
     assert.equal(imported.pageLayout.footer, "Page footer");
+    assert.equal(imported.pageLayout.proofingLanguage, "auto");
   } finally {
     globalThis.DOMParser = originalParser;
   }
