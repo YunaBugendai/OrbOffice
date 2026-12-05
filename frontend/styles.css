@@ -194,11 +194,17 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-title{width:min(680px,75%);padding:3px 0;border:0;border-bottom:1px solid #e7e8ef;outline:0;background:transparent;color:#2b2d43;font-size:20px;font-weight:700}
 .writer-title:focus{border-color:#a29dea}
 .writer-count{color:#a0a3b1;font-size:10px;white-space:nowrap}
-.writer-toolbar{display:flex;align-items:center;gap:5px;flex:0 0 auto;padding:7px;border:1px solid #e9eaf1;border-radius:10px;background:#fff}
+.writer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex:0 0 auto;padding:7px;border:1px solid #e9eaf1;border-radius:10px;background:#fff}
+.toolbar-group{display:flex;align-items:center;gap:3px}
 .writer-toolbar button{min-width:32px;height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#62667d;font-size:11px}
-.writer-toolbar button:hover{background:#f1f0ff;color:#5d55d2}
+.writer-toolbar button:hover,.writer-toolbar button[aria-pressed="true"]{background:#f1f0ff;color:#5d55d2}
+.writer-toolbar button:focus-visible{outline:2px solid rgba(99,91,223,.35);outline-offset:1px}
 .writer-toolbar button strong,.writer-toolbar button em{font-size:13px}
 .toolbar-divider{width:1px;height:19px;margin:0 4px;background:#e9eaf1}
+.writer-editor div{margin-bottom:12px}
+.writer-editor h3{margin:14px 0 7px;color:#292b42;font-size:17px}
+.writer-editor hr{margin:16px 0;border:0;border-top:1px solid #dfe1eb}
+.writer-editor a{color:#5d55d2;text-decoration:underline;text-underline-offset:2px}
 .writer-paper{min-height:0;flex:1 1 auto;overflow:auto;padding:23px;border:1px solid #e9eaf1;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(35,36,72,.04)}
 .writer-editor{max-width:850px;min-height:100%;margin:0 auto;outline:0;color:#33364b;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
 .writer-editor:empty:before{content:attr(data-placeholder);color:#b0b2bf;pointer-events:none}
