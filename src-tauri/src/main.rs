@@ -796,6 +796,29 @@ mod tests {
     }
 
     #[test]
+    fn docx_import_reads_the_parts_from_an_exported_package() {
+        let parts = DocxExportParts {
+            document_xml: r#"<?xml version="1.0"?><w:document><w:body/></w:document>"#.to_string(),
+            document_relationships_xml: r#"<?xml version="1.0"?><Relationships/>"#.to_string(),
+            styles_xml: r#"<?xml version="1.0"?><w:styles/>"#.to_string(),
+            numbering_xml: r#"<?xml version="1.0"?><w:numbering/>"#.to_string(),
+            header_xml: r#"<?xml version="1.0"?><w:hdr/>"#.to_string(),
+            footer_xml: r#"<?xml version="1.0"?><w:ftr/>"#.to_string(),
+        };
+        let bytes = build_docx_package(&parts).expect("build Word package");
+        let path = test_path("docx-import").with_extension("docx");
+        fs::write(&path, bytes).expect("write test DOCX");
+
+        let imported = read_docx_parts(&path).expect("read DOCX parts");
+        assert!(imported.document_xml.contains("<w:body/>"));
+        assert!(imported.styles_xml.contains("<w:styles/>"));
+        assert!(imported.numbering_xml.contains("<w:numbering/>"));
+        assert!(imported.header_xml.contains("<w:hdr/>"));
+        assert!(imported.footer_xml.contains("<w:ftr/>"));
+        cleanup(&path);
+    }
+
+    #[test]
     fn docx_export_rejects_oversized_parts() {
         let parts = DocxExportParts {
             document_xml: "x".repeat(MAX_DOCUMENT_BYTES as usize + 1),
