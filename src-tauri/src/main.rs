@@ -153,8 +153,10 @@ fn write_document_file(path: &Path, document: &DocumentFile) -> Result<(), Strin
     let had_original = path.exists();
     if had_original {
         if backup.exists() {
-            fs::remove_file(&backup)
-                .map_err(|error| format!("Could not rotate the document backup: {error}"))?;
+            if let Err(error) = fs::remove_file(&backup) {
+                let _ = fs::remove_file(&temp);
+                return Err(format!("Could not rotate the document backup: {error}"));
+            }
         }
         if let Err(error) = fs::rename(path, &backup) {
             let _ = fs::remove_file(&temp);
