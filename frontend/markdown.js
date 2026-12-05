@@ -50,7 +50,7 @@ function blocksToMarkdown(node, depth = 0) {
 
       Array.from(item.childNodes || []).forEach(child => {
         if (child.nodeType === ELEMENT_NODE && (child.tagName === "UL" || child.tagName === "OL")) {
-          const nestedText = blocksToMarkdown(child, depth + 1);
+          const nestedText = blocksToMarkdown(child, depth + 1).trimEnd();
           if (nestedText) nested.push(nestedText);
         } else {
           const inline = child.nodeType === ELEMENT_NODE && ["P", "DIV"].includes(child.tagName)
