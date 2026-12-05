@@ -29,6 +29,12 @@ struct DocumentPageLayout {
     header: String,
     #[serde(default)]
     footer: String,
+    #[serde(default = "default_proofing_language")]
+    proofing_language: String,
+}
+
+fn default_proofing_language() -> String {
+    "auto".to_string()
 }
 
 impl Default for DocumentPageLayout {
@@ -39,6 +45,7 @@ impl Default for DocumentPageLayout {
             margin: "normal".to_string(),
             header: String::new(),
             footer: String::new(),
+            proofing_language: default_proofing_language(),
         }
     }
 }
@@ -180,6 +187,9 @@ fn validate_page_layout(layout: &DocumentPageLayout) -> Result<(), String> {
     }
     if !["narrow", "normal", "wide"].contains(&layout.margin.as_str()) {
         return Err("The document contains unsupported page margins.".to_string());
+    }
+    if !["auto", "en-US", "tr-TR", "de-DE", "fr-FR", "es-ES"].contains(&layout.proofing_language.as_str()) {
+        return Err("The document contains an unsupported proofing language.".to_string());
     }
     if layout.header.chars().count() > 120
         || layout.footer.chars().count() > 120
@@ -871,6 +881,27 @@ mod tests {
         layout.orientation = "portrait".to_string();
         layout.margin = "huge".to_string();
         assert!(validate_page_layout(&layout).is_err());
+    }
+
+    #[test]
+    fn proofing_language_is_validated_and_older_layouts_default_to_auto() {
+        let mut layout = DocumentPageLayout::default();
+        assert_eq!(layout.proofing_language, "auto");
+        layout.proofing_language = "tr-TR".to_string();
+        assert!(validate_page_layout(&layout).is_ok());
+        layout.proofing_language = "xx-YY".to_string();
+        assert!(validate_page_layout(&layout).is_err());
+
+        let legacy_layout = serde_json::json!({
+            "pageSize": "A4",
+            "orientation": "portrait",
+            "margin": "normal",
+            "header": "",
+            "footer": ""
+        });
+        let restored: DocumentPageLayout =
+            serde_json::from_value(legacy_layout).expect("older page layout should deserialize");
+        assert_eq!(restored.proofing_language, "auto");
     }
 
     #[test]
