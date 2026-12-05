@@ -241,6 +241,28 @@ fn update_document(
     Ok(summarize(&document, &path))
 }
 
+#[tauri::command]
+fn export_text_document(app: AppHandle, title: String, content: String) -> Result<bool, String> {
+    let suggested_name = format!("{}.txt", title.trim().replace(['/', '\\\\', ':', '*', '?', '"', '<', '>', '|'], "_"));
+    let Some(selected) = app
+        .dialog()
+        .file()
+        .set_title("Export document as plain text")
+        .set_file_name(&suggested_name)
+        .add_filter("Plain text", &["txt"])
+        .blocking_save_file()
+    else {
+        return Ok(false);
+    };
+
+    let destination = selected
+        .into_path()
+        .map_err(|error| format!("Could not access the selected file: {error}"))?;
+    fs::write(destination, content)
+        .map_err(|error| format!("Could not export the text file: {error}"))?;
+    Ok(true)
+}
+
 fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -251,7 +273,8 @@ fn main() {
             read_document,
             update_document,
             rename_document,
-            delete_document
+            delete_document,
+            export_text_document
         ])
         .run(tauri::generate_context!())
         .expect("error while running OrbOffice");
