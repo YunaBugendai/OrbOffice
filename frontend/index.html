@@ -113,6 +113,7 @@
           <div class="writer-heading-actions">
             <span class="save-state" id="save-state" role="status">Saved</span>
             <button class="button button-secondary" id="writer-back-button" type="button">Back to workspace</button>
+            <button class="button button-secondary" id="writer-export-button" type="button" title="Export this document">Export</button>
             <button class="button button-secondary" id="writer-print-button" type="button" title="Print or save as PDF">Print / PDF</button>
             <button class="button button-primary" id="writer-save-button" type="button">Save document</button>
           </div>
@@ -191,6 +192,28 @@
     </div>
   </dialog>
 
+
+  <dialog class="modal" id="export-dialog" aria-labelledby="export-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · EXPORT</span>
+        <button class="modal-close" type="button" data-close="export-dialog" aria-label="Close export options">×</button>
+      </div>
+      <h2 id="export-dialog-title">Export document</h2>
+      <p>Choose a format for a copy outside your OrbOffice workspace.</p>
+      <div class="export-options">
+        <button class="export-option" type="button" data-export-format="orbdoc">
+          <strong>OrbOffice document</strong><span>.orbdoc · Keeps editable document structure</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="txt">
+          <strong>Plain text</strong><span>.txt · Text only, no formatting</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="html">
+          <strong>HTML document</strong><span>.html · Opens in a web browser</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
 
   <dialog class="modal find-dialog" id="find-dialog" aria-labelledby="find-dialog-title">
     <div class="modal-card">
