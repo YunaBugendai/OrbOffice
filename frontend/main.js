@@ -6,7 +6,7 @@ const invoke = (...args) => {
   if (!api) throw new Error("OrbOffice must be run as a desktop application.");
   return api(...args);
 };
-const DEFAULT_PAGE_LAYOUT = Object.freeze({pageSize:"A4",orientation:"portrait",margin:"normal",header:"",footer:""});
+const DEFAULT_PAGE_LAYOUT = Object.freeze({pageSize:"A4",orientation:"portrait",margin:"normal",header:"",footer:"",proofingLanguage:"auto"});
 const FONT_FAMILIES = new Map([
   ["arial, sans-serif","Arial, sans-serif"],
   ["georgia, serif","Georgia, serif"],
@@ -48,7 +48,8 @@ const el = {
   printHeader:document.querySelector("#writer-print-header"),
   printFooter:document.querySelector("#writer-print-footer"),
   outlineDialog:document.querySelector("#outline-dialog"),
-  outlineList:document.querySelector("#outline-list")
+  outlineList:document.querySelector("#outline-list"),
+  proofingLanguage:document.querySelector("#proofing-language-select")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
 const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","SPAN","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
@@ -162,7 +163,9 @@ function readPageLayout(){
     orientation:el.pageOrientation.value,
     margin:el.pageMargin.value,
     header:el.pageHeader.value,
-    footer:el.pageFooter.value
+    footer:el.pageFooter.value,
+    proofingLanguage:["auto","en-US","tr-TR","de-DE","fr-FR","es-ES"].includes(el.proofingLanguage.value)
+      ?el.proofingLanguage.value:"auto"
   };
 }
 
@@ -175,6 +178,11 @@ function applyPageLayout(layout=DEFAULT_PAGE_LAYOUT){
   el.pageMargin.value=margin;
   el.pageHeader.value=typeof layout.header==="string"?layout.header.slice(0,120):"";
   el.pageFooter.value=typeof layout.footer==="string"?layout.footer.slice(0,120):"";
+  el.proofingLanguage.value=["auto","en-US","tr-TR","de-DE","fr-FR","es-ES"].includes(layout.proofingLanguage)
+    ?layout.proofingLanguage:"auto";
+  if(el.proofingLanguage.value==="auto")el.editor.removeAttribute("lang");
+  else el.editor.lang=el.proofingLanguage.value;
+  el.editor.spellcheck=true;
   el.printHeader.textContent=el.pageHeader.value;
   el.printFooter.textContent=el.pageFooter.value;
   el.printHeader.hidden=!el.pageHeader.value;
