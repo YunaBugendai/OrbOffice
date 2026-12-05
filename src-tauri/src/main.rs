@@ -3,6 +3,7 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
+    io::Write,
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -14,6 +15,7 @@ const DOCUMENT_FORMAT: &str = "orb-office-document";
 const DOCUMENT_VERSION: u32 = 1;
 const MAX_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 static NEXT_DOCUMENT_ID: AtomicU64 = AtomicU64::new(0);
+static NEXT_TEMP_FILE_ID: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -78,7 +80,15 @@ fn validate_document(document: &DocumentFile) -> Result<(), String> {
     Ok(())
 }
 
-fn read_document_file(path: &Path) -> Result<DocumentFile, String> {
+fn backup_path(path: &Path) -> PathBuf {
+    let file_name = path
+        .file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "document.orbdoc".to_string());
+    path.with_file_name(format!("{file_name}.bak"))
+}
+
+fn read_document_file_raw(path: &Path) -> Result<DocumentFile, String> {
     let metadata = fs::metadata(path).map_err(|error| error.to_string())?;
     if metadata.len() > MAX_DOCUMENT_BYTES {
         return Err("This document is larger than the current 16 MB limit.".to_string());
@@ -90,13 +100,77 @@ fn read_document_file(path: &Path) -> Result<DocumentFile, String> {
     Ok(document)
 }
 
+fn read_document_file(path: &Path) -> Result<DocumentFile, String> {
+    match read_document_file_raw(path) {
+        Ok(document) => Ok(document),
+        Err(primary_error) => {
+            let backup = backup_path(path);
+            match read_document_file_raw(&backup) {
+                Ok(document) => {
+                    // A valid last-known-good copy takes precedence over a damaged or missing file.
+                    let _ = fs::copy(&backup, path);
+                    Ok(document)
+                }
+                Err(_) => Err(primary_error),
+            }
+        }
+    }
+}
+
 fn write_document_file(path: &Path, document: &DocumentFile) -> Result<(), String> {
     validate_document(document)?;
     let contents = serde_json::to_vec_pretty(document).map_err(|error| error.to_string())?;
     if contents.len() as u64 > MAX_DOCUMENT_BYTES {
         return Err("The document is larger than the current 16 MB limit.".to_string());
     }
-    fs::write(path, contents).map_err(|error| format!("Could not save the document: {error}"))
+
+    let file_name = path
+        .file_name()
+        .ok_or_else(|| "The document path is invalid.".to_string())?
+        .to_string_lossy();
+    let temp = path.with_file_name(format!(
+        "{file_name}.tmp-{}-{}",
+        std::process::id(),
+        NEXT_TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed)
+    ));
+    let backup = backup_path(path);
+
+    let write_result = (|| -> std::io::Result<()> {
+        let mut file = fs::OpenOptions::new()
+            .create(true)
+            .truncate(true)
+            .write(true)
+            .open(&temp)?;
+        file.write_all(&contents)?;
+        file.sync_all()
+    })();
+
+    if let Err(error) = write_result {
+        let _ = fs::remove_file(&temp);
+        return Err(format!("Could not prepare the document for saving: {error}"));
+    }
+
+    let had_original = path.exists();
+    if had_original {
+        if backup.exists() {
+            fs::remove_file(&backup)
+                .map_err(|error| format!("Could not rotate the document backup: {error}"))?;
+        }
+        if let Err(error) = fs::rename(path, &backup) {
+            let _ = fs::remove_file(&temp);
+            return Err(format!("Could not protect the previous document version: {error}"));
+        }
+    }
+
+    if let Err(error) = fs::rename(&temp, path) {
+        if had_original {
+            let _ = fs::rename(&backup, path);
+        }
+        let _ = fs::remove_file(&temp);
+        return Err(format!("Could not finalize the document save: {error}"));
+    }
+
+    Ok(())
 }
 
 fn summarize(document: &DocumentFile, path: &Path) -> DocumentSummary {
@@ -119,6 +193,21 @@ fn list_documents(app: AppHandle) -> Result<Vec<DocumentSummary>, String> {
 
     for entry in entries.flatten() {
         let path = entry.path();
+        let file_name = path
+            .file_name()
+            .map(|name| name.to_string_lossy().into_owned())
+            .unwrap_or_default();
+
+        // If a save was interrupted after rotating the original, restore its last-known-good copy.
+        if file_name.ends_with(".orbdoc.bak") {
+            let primary_name = file_name.trim_end_matches(".bak");
+            let primary = path.with_file_name(primary_name);
+            if !primary.exists() && read_document_file_raw(&path).is_ok() {
+                let _ = fs::copy(&path, &primary);
+            }
+            continue;
+        }
+
         if path.extension().and_then(|extension| extension.to_str()) != Some("orbdoc") {
             continue;
         }
@@ -215,6 +304,11 @@ fn delete_document(app: AppHandle, id: String) -> Result<(), String> {
     if document.id != id {
         return Err("The document identifier does not match its file.".to_string());
     }
+    let backup = backup_path(&path);
+    if backup.exists() {
+        fs::remove_file(&backup)
+            .map_err(|error| format!("Could not remove the document backup: {error}"))?;
+    }
     fs::remove_file(path).map_err(|error| format!("Could not delete the document: {error}"))
 }
 
@@ -255,4 +349,81 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running OrbOffice");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn test_document(content: &str) -> DocumentFile {
+        DocumentFile {
+            format: DOCUMENT_FORMAT.to_string(),
+            version: DOCUMENT_VERSION,
+            id: "doc-test-1".to_string(),
+            title: "Integrity test".to_string(),
+            content: content.to_string(),
+            created_at: 1,
+            modified_at: 1,
+        }
+    }
+
+    fn test_path(label: &str) -> PathBuf {
+        let directory = std::env::temp_dir().join(format!(
+            "orboffice-{label}-{}-{}",
+            std::process::id(),
+            NEXT_TEMP_FILE_ID.fetch_add(1, Ordering::Relaxed)
+        ));
+        fs::create_dir_all(&directory).expect("create test directory");
+        directory.join("doc-test-1.orbdoc")
+    }
+
+    fn cleanup(path: &Path) {
+        let _ = fs::remove_file(path);
+        let _ = fs::remove_file(backup_path(path));
+        if let Some(parent) = path.parent() {
+            let _ = fs::remove_dir_all(parent);
+        }
+    }
+
+    #[test]
+    fn saving_keeps_the_previous_valid_version() {
+        let path = test_path("backup");
+        write_document_file(&path, &test_document("first version")).expect("first save");
+        write_document_file(&path, &test_document("second version")).expect("second save");
+
+        let backup = read_document_file_raw(&backup_path(&path)).expect("read backup");
+        let current = read_document_file(&path).expect("read current");
+
+        assert_eq!(backup.content, "first version");
+        assert_eq!(current.content, "second version");
+        cleanup(&path);
+    }
+
+    #[test]
+    fn missing_primary_is_restored_from_backup() {
+        let path = test_path("restore-missing");
+        write_document_file(&path, &test_document("recover me")).expect("initial save");
+        fs::rename(&path, backup_path(&path)).expect("simulate interrupted save");
+
+        let recovered = read_document_file(&path).expect("recover backup");
+        assert_eq!(recovered.content, "recover me");
+        assert!(path.exists());
+        cleanup(&path);
+    }
+
+    #[test]
+    fn damaged_primary_is_recovered_from_backup() {
+        let path = test_path("restore-damaged");
+        write_document_file(&path, &test_document("last good copy")).expect("initial save");
+        write_document_file(&path, &test_document("newer copy")).expect("second save");
+        fs::write(&path, b"not valid document data").expect("damage primary");
+
+        let recovered = read_document_file(&path).expect("recover valid backup");
+        assert_eq!(recovered.content, "last good copy");
+        assert_eq!(
+            read_document_file_raw(&path).expect("repaired primary").content,
+            "last good copy"
+        );
+        cleanup(&path);
+    }
 }
