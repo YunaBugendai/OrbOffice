@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDocxParts, normalizeImportedPageLabel } from "../frontend/docx.js";
+import { buildDocxParts, docxImportToHtml, normalizeImportedPageLabel } from "../frontend/docx.js";
 
 const text = value => ({ nodeType: 3, nodeValue: value });
 function element(tagName, children = [], attributes = {}, style = {}) {
@@ -98,4 +98,101 @@ test("normalizes imported Word header and footer text", () => {
   const normalized = normalizeImportedPageLabel("  Draft\u0000\n\tVersion  ");
   assert.equal(normalized, "Draft Version");
   assert.equal(normalizeImportedPageLabel("H".repeat(140)).length, 120);
+});
+
+
+test("imports Word headings, hyperlinks, and page settings into editor HTML", () => {
+  const wordNs = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+  const relNs = "http://schemas.openxmlformats.org/package/2006/relationships";
+  const node = (localName, children = [], attributes = {}, namespaceURI = wordNs) => ({
+    nodeType: 1,
+    localName,
+    namespaceURI,
+    children,
+    getAttributeNS(_namespace, name) { return attributes[name] || ""; },
+    getAttribute(name) { return attributes[name] || ""; }
+  });
+  const textNode = value => ({ nodeType: 3, nodeValue: value, textContent: value });
+  const documentNode = root => ({
+    getElementsByTagName(name) {
+      return name === "parsererror" ? [] : [];
+    },
+    getElementsByTagNameNS(namespaceURI, localName) {
+      const found = [];
+      const visit = current => {
+        if (current.nodeType === 1 && current.namespaceURI === namespaceURI && current.localName === localName) {
+          found.push(current);
+        }
+        (current.children || []).forEach(visit);
+      };
+      visit(root);
+      return found;
+    }
+  });
+
+  const heading = node("p", [
+    node("pPr", [node("pStyle", [], { val: "Heading1" })]),
+    node("r", [node("t", [textNode("Imported heading")])])
+  ]);
+  const paragraph = node("p", [
+    node("r", [node("t", [textNode("Read the ")])]),
+    node("hyperlink", [
+      node("r", [node("t", [textNode("guide")])])
+    ], { id: "rId5" })
+  ]);
+  const section = node("sectPr", [
+    node("pgSz", [], { w: "11906", h: "16838", orient: "portrait" }),
+    node("pgMar", [], { left: "1020" })
+  ]);
+  const body = node("body", [heading, paragraph, section]);
+  const wordDocument = documentNode(node("document", [body]));
+  const relationshipsDocument = documentNode(node("Relationships", [
+    node("Relationship", [], {
+      Id: "rId5",
+      Target: "https://example.com/help",
+      TargetMode: "External"
+    }, relNs)
+  ], {}, relNs));
+  const emptyDocument = documentNode(node("root", []));
+  const headerDocument = documentNode(node("hdr", [
+    node("p", [node("r", [node("t", [textNode("Internal header")])])])
+  ]));
+  const footerDocument = documentNode(node("ftr", [
+    node("p", [node("r", [node("t", [textNode("Page footer")])])])
+  ]));
+
+  const originalParser = globalThis.DOMParser;
+  const documents = new Map([
+    ["word", wordDocument],
+    ["relationships", relationshipsDocument],
+    ["numbering", emptyDocument],
+    ["styles", emptyDocument],
+    ["header", headerDocument],
+    ["footer", footerDocument]
+  ]);
+  globalThis.DOMParser = class {
+    parseFromString(value) {
+      return documents.get(value) || emptyDocument;
+    }
+  };
+
+  try {
+    const imported = docxImportToHtml({
+      documentXml: "word",
+      documentRelationshipsXml: "relationships",
+      numberingXml: "numbering",
+      stylesXml: "styles",
+      headerXml: "header",
+      footerXml: "footer"
+    });
+    assert.match(imported.html, /<h1>Imported heading<\/h1>/);
+    assert.match(imported.html, /<a href="https:\/\/example.com\/help">guide<\/a>/);
+    assert.equal(imported.pageLayout.pageSize, "A4");
+    assert.equal(imported.pageLayout.orientation, "portrait");
+    assert.equal(imported.pageLayout.margin, "normal");
+    assert.equal(imported.pageLayout.header, "Internal header");
+    assert.equal(imported.pageLayout.footer, "Page footer");
+  } finally {
+    globalThis.DOMParser = originalParser;
+  }
 });
