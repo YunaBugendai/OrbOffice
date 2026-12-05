@@ -15,7 +15,7 @@ const el = {
   deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
-const safeTags = new Set(["P","BR","STRONG","B","EM","I","U","H1","H2","UL","OL","LI","BLOCKQUOTE","A"]);
+const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A"]);
 
 function toast(message) {
   el.toast.textContent = message;
@@ -47,12 +47,23 @@ function cleanHtml(input) {
     if (!safeTags.has(tag)) { Array.from(node.childNodes).forEach(child=>visit(child,parent)); return; }
     const safe = document.createElement(tag.toLowerCase());
     if (tag==="A") {
-      try {
-        const url = new URL(node.getAttribute("href")||"",window.location.href);
-        if (["https:","http:","mailto:"].includes(url.protocol)) {
-          safe.href=url.href; safe.target="_blank"; safe.rel="noopener noreferrer";
-        }
-      } catch {}
+      const rawHref=node.getAttribute("href")||"";
+      if (/^(https?:|mailto:)/iu.test(rawHref)) {
+        try {
+          const url=new URL(rawHref);
+          if (["https:","http:","mailto:"].includes(url.protocol)) {
+            safe.href=url.href;
+            safe.target="_blank";
+            safe.rel="noopener noreferrer";
+          }
+        } catch {}
+      }
+    }
+    if (["P","DIV","H1","H2","H3","BLOCKQUOTE"].includes(tag)) {
+      const alignment=(node.style.textAlign||"").toLowerCase();
+      if (["left","center","right","justify"].includes(alignment)) {
+        safe.style.textAlign=alignment;
+      }
     }
     Array.from(node.childNodes).forEach(child=>visit(child,safe));
     parent.append(safe);
@@ -265,9 +276,46 @@ el.search.addEventListener("input",renderDocuments);
 el.editor.addEventListener("input",markDirty); el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
 document.querySelector("#writer-back-button").addEventListener("click",closeWriter);
-document.querySelectorAll(".writer-toolbar [data-command]").forEach(button=>button.addEventListener("click",()=>{
-  el.editor.focus(); document.execCommand(button.dataset.command,false,button.dataset.value||null); markDirty();
+const writerToolbar=document.querySelector(".writer-toolbar");
+writerToolbar.querySelectorAll("button").forEach(button=>{
+  // Keep the editor selection active while clicking formatting controls.
+  button.addEventListener("mousedown",event=>event.preventDefault());
+});
+writerToolbar.querySelectorAll("[data-command]").forEach(button=>button.addEventListener("click",()=>{
+  el.editor.focus();
+  document.execCommand(button.dataset.command,false,button.dataset.value||null);
+  markDirty();
+  updateToolbarState();
 }));
+writerToolbar.querySelector('[data-action="link"]').addEventListener("click",()=>{
+  const entered=window.prompt("Enter a web address (https://) or email link (mailto:):");
+  if(entered===null)return;
+  const value=entered.trim();
+  const href=/^[a-z][a-z0-9+.-]*:/iu.test(value)?value:"https://"+value;
+  let parsed;
+  try { parsed=new URL(href); } catch { toast("That link is not valid."); return; }
+  if(!["http:","https:","mailto:"].includes(parsed.protocol)){
+    toast("Only web and email links are supported.");
+    return;
+  }
+  el.editor.focus();
+  document.execCommand("createLink",false,parsed.href);
+  markDirty();
+  updateToolbarState();
+});
+
+function updateToolbarState(){
+  writerToolbar.querySelectorAll('[data-toggle="true"]').forEach(button=>{
+    let active=false;
+    try { active=document.queryCommandState(button.dataset.command); } catch {}
+    button.setAttribute("aria-pressed",String(Boolean(active)));
+  });
+}
+document.addEventListener("selectionchange",()=>{
+  if(document.activeElement===el.editor || el.editor.contains(window.getSelection()?.anchorNode)){
+    updateToolbarState();
+  }
+});
 document.querySelectorAll("[data-close]").forEach(button=>button.addEventListener("click",()=>document.getElementById(button.dataset.close)?.close()));
 document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",async()=>{
   const view=button.dataset.view;
@@ -281,7 +329,23 @@ document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener
   if(view==="documents")el.search.focus();
 }));
 document.addEventListener("keydown",event=>{
-  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"&&state.activeDocument){event.preventDefault();saveDocument();}
+  if(!state.activeDocument || !el.editor.contains(document.activeElement))return;
+  const modifier=event.ctrlKey||event.metaKey;
+  if(!modifier)return;
+  const key=event.key.toLowerCase();
+  const shortcuts={b:"bold",i:"italic",u:"underline",l:"justifyLeft",e:"justifyCenter",r:"justifyRight",j:"justifyFull"};
+  if(key==="s"){event.preventDefault();saveDocument();return;}
+  if(key==="k"){
+    event.preventDefault();
+    writerToolbar.querySelector('[data-action="link"]').click();
+    return;
+  }
+  if(shortcuts[key]){
+    event.preventDefault();
+    document.execCommand(shortcuts[key],false,null);
+    markDirty();
+    updateToolbarState();
+  }
 });
 el.renameDialog.addEventListener("close",()=>{state.renameTarget=null;});
 el.deleteDialog.addEventListener("close",()=>{state.deleteTarget=null;});
