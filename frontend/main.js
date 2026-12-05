@@ -80,6 +80,9 @@ function cleanHtml(input) {
     const tag = node.tagName.toUpperCase();
     if (!safeTags.has(tag)) { Array.from(node.childNodes).forEach(child=>visit(child,parent)); return; }
     const safe = document.createElement(tag.toLowerCase());
+    if(tag==="HR"&&node.getAttribute("data-orb-page-break")==="true"){
+      safe.setAttribute("data-orb-page-break","true");
+    }
     if (tag==="A") {
       const rawHref=node.getAttribute("href")||"";
       if (/^(https?:|mailto:)/iu.test(rawHref)) {
@@ -551,6 +554,11 @@ writerToolbar.querySelector('[data-action="table"]').addEventListener("click",()
   const tableMarkup="<table>"+headMarkup+"<tbody>"+bodyRows+"</tbody></table><p><br></p>";
   el.editor.focus();
   document.execCommand("insertHTML",false,tableMarkup);
+  markDirty();
+});
+writerToolbar.querySelector('[data-action="page-break"]').addEventListener("click",()=>{
+  el.editor.focus();
+  document.execCommand("insertHTML",false,'<hr data-orb-page-break="true"><p><br></p>');
   markDirty();
 });
 
