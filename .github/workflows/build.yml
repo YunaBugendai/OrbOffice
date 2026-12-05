@@ -36,9 +36,12 @@ jobs:
         run: |
           node --check frontend/main.js
           node --check frontend/markdown.js
+          node --check frontend/docx.js
 
-      - name: Test Markdown export conversion
-        run: npm run test:markdown
+      - name: Test document export conversion
+        run: |
+          npm run test:markdown
+          npm run test:docx
 
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
