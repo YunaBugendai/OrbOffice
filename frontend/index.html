@@ -41,7 +41,7 @@
           <span class="privacy-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5 19 6v5.2c0 4.4-2.9 7.6-7 9.3-4.1-1.7-7-4.9-7-9.3V6l7-2.5Z"/><path d="m9 12 2 2 4-4"/></svg></span>
           <div><strong>Your files stay yours</strong><span>Stored on this device</span></div>
         </div>
-        <div class="sidebar-foot"><span class="status-dot"></span><span>Offline by design</span><span class="version-label">v0.1.0</span></div>
+        <div class="sidebar-foot"><span class="status-dot"></span><span>Offline by design</span><span class="version-label">v0.2.0</span></div>
       </div>
     </aside>
 
@@ -113,6 +113,8 @@
           <div class="writer-heading-actions">
             <span class="save-state" id="save-state" role="status">Saved</span>
             <button class="button button-secondary" id="writer-back-button" type="button">Back to workspace</button>
+            <button class="button button-secondary" id="writer-export-button" type="button" title="Export this document">Export</button>
+            <button class="button button-secondary" id="writer-print-button" type="button" title="Print or save as PDF">Print / PDF</button>
             <button class="button button-primary" id="writer-save-button" type="button">Save document</button>
           </div>
         </div>
@@ -122,21 +124,101 @@
           <span class="writer-count" id="writer-count">0 words · 0 characters</span>
         </div>
         <div class="writer-toolbar" role="toolbar" aria-label="Text formatting">
-          <button type="button" data-command="bold" title="Bold"><strong>B</strong></button>
-          <button type="button" data-command="italic" title="Italic"><em>I</em></button>
-          <button type="button" data-command="underline" title="Underline"><u>U</u></button>
+          <div class="toolbar-group toolbar-font-controls" aria-label="Font settings">
+            <label class="sr-only" for="font-family-select">Font family</label>
+            <select id="font-family-select" class="toolbar-select font-family-select" aria-label="Font family">
+              <option value="" selected>Font</option>
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', Times, serif">Times New Roman</option>
+              <option value="Verdana, sans-serif">Verdana</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
+            </select>
+            <label class="sr-only" for="font-size-select">Font size in points</label>
+            <select id="font-size-select" class="toolbar-select font-size-select" aria-label="Font size">
+              <option value="">Size</option>
+              <option value="8pt">8</option><option value="9pt">9</option>
+              <option value="10pt">10</option><option value="11pt">11</option>
+              <option value="12pt" selected>12</option><option value="14pt">14</option>
+              <option value="16pt">16</option><option value="18pt">18</option>
+              <option value="20pt">20</option><option value="24pt">24</option>
+              <option value="28pt">28</option><option value="32pt">32</option>
+              <option value="36pt">36</option><option value="48pt">48</option>
+              <option value="72pt">72</option>
+            </select>
+            <label class="color-control" title="Text color">
+              <span class="sr-only">Text color</span>
+              <input id="font-color-input" type="color" value="#33364b" aria-label="Text color">
+            </label>
+          </div>
           <span class="toolbar-divider"></span>
-          <button type="button" data-command="formatBlock" data-value="h1" title="Heading 1">H1</button>
-          <button type="button" data-command="formatBlock" data-value="h2" title="Heading 2">H2</button>
+          <div class="toolbar-group toolbar-page-controls" aria-label="Page layout">
+            <label class="sr-only" for="page-size-select">Page size</label>
+            <select id="page-size-select" class="toolbar-select" aria-label="Page size">
+              <option value="A4">A4</option><option value="Letter">Letter</option>
+            </select>
+            <label class="sr-only" for="page-orientation-select">Page orientation</label>
+            <select id="page-orientation-select" class="toolbar-select" aria-label="Page orientation">
+              <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+            </select>
+            <label class="sr-only" for="page-margin-select">Page margins</label>
+            <select id="page-margin-select" class="toolbar-select" aria-label="Page margins">
+              <option value="narrow">Narrow</option><option value="normal" selected>Normal</option><option value="wide">Wide</option>
+            </select>
+            <button type="button" class="toolbar-action" data-action="header-footer" title="Set repeating print header and footer">Header / Footer</button>
+          </div>
           <span class="toolbar-divider"></span>
-          <button type="button" data-command="insertUnorderedList" title="Bulleted list">• List</button>
-          <button type="button" data-command="insertOrderedList" title="Numbered list">1. List</button>
-          <button type="button" data-command="formatBlock" data-value="blockquote" title="Quote">Quote</button>
+          <div class="toolbar-group" aria-label="Character formatting">
+            <button type="button" data-command="bold" data-toggle="true" title="Bold" aria-label="Bold" aria-pressed="false"><strong>B</strong></button>
+            <button type="button" data-command="italic" data-toggle="true" title="Italic" aria-label="Italic" aria-pressed="false"><em>I</em></button>
+            <button type="button" data-command="underline" data-toggle="true" title="Underline" aria-label="Underline" aria-pressed="false"><u>U</u></button>
+            <button type="button" data-command="removeFormat" title="Clear formatting" aria-label="Clear formatting">Tx</button>
+          </div>
           <span class="toolbar-divider"></span>
-          <button type="button" data-command="undo" title="Undo">↶</button>
-          <button type="button" data-command="redo" title="Redo">↷</button>
+          <div class="toolbar-group" aria-label="Paragraph styles">
+            <button type="button" data-command="formatBlock" data-value="h1" title="Heading 1">H1</button>
+            <button type="button" data-command="formatBlock" data-value="h2" title="Heading 2">H2</button>
+            <button type="button" data-command="formatBlock" data-value="h3" title="Heading 3">H3</button>
+            <button type="button" data-command="formatBlock" data-value="p" title="Normal paragraph">P</button>
+            <button type="button" data-command="formatBlock" data-value="blockquote" title="Quote">Quote</button>
+            <label class="sr-only" for="line-spacing-select">Line spacing</label>
+            <select id="line-spacing-select" class="toolbar-select line-spacing-select" aria-label="Line spacing">
+              <option value="" selected>Spacing</option>
+              <option value="1">1.0</option><option value="1.15">1.15</option>
+              <option value="1.5">1.5</option><option value="2">2.0</option>
+            </select>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group" aria-label="Lists and indentation">
+            <button type="button" data-command="insertUnorderedList" data-toggle="true" title="Bulleted list" aria-label="Bulleted list" aria-pressed="false">• List</button>
+            <button type="button" data-command="insertOrderedList" data-toggle="true" title="Numbered list" aria-label="Numbered list" aria-pressed="false">1. List</button>
+            <button type="button" data-command="outdent" title="Decrease indent" aria-label="Decrease indent">⇤</button>
+            <button type="button" data-command="indent" title="Increase indent" aria-label="Increase indent">⇥</button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group" aria-label="Text alignment">
+            <button type="button" data-command="justifyLeft" data-toggle="true" title="Align left" aria-label="Align left" aria-pressed="false">≡</button>
+            <button type="button" data-command="justifyCenter" data-toggle="true" title="Align center" aria-label="Align center" aria-pressed="false">☰</button>
+            <button type="button" data-command="justifyRight" data-toggle="true" title="Align right" aria-label="Align right" aria-pressed="false">≣</button>
+            <button type="button" data-command="justifyFull" data-toggle="true" title="Justify" aria-label="Justify" aria-pressed="false">▤</button>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group" aria-label="Insert and history">
+            <button type="button" data-action="outline" title="Document outline" aria-label="Document outline">Outline</button>
+            <button type="button" data-action="find" title="Find and replace" aria-label="Find and replace">Find</button>
+            <button type="button" data-action="link" title="Insert link" aria-label="Insert link">Link</button>
+            <button type="button" data-command="unlink" title="Remove link" aria-label="Remove link">Unlink</button>
+            <button type="button" data-action="table" title="Insert table" aria-label="Insert table">Table</button>
+            <button type="button" data-action="page-break" title="Insert page break" aria-label="Insert page break">Page break</button>
+            <button type="button" data-command="insertHorizontalRule" title="Horizontal line" aria-label="Horizontal line">―</button>
+            <button type="button" data-command="undo" title="Undo" aria-label="Undo">↶</button>
+            <button type="button" data-command="redo" title="Redo" aria-label="Redo">↷</button>
+          </div>
         </div>
         <div class="writer-paper">
+          <div id="writer-print-header" class="writer-print-header" hidden></div>
+          <div id="writer-print-footer" class="writer-print-footer" hidden></div>
           <div id="writer-editor" class="writer-editor" contenteditable="true" role="textbox"
             aria-label="Document content" aria-multiline="true" spellcheck="true" data-placeholder="Start writing…"></div>
         </div>
@@ -165,6 +247,99 @@
     </div>
   </dialog>
 
+
+  <dialog class="modal" id="export-dialog" aria-labelledby="export-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · EXPORT</span>
+        <button class="modal-close" type="button" data-close="export-dialog" aria-label="Close export options">×</button>
+      </div>
+      <h2 id="export-dialog-title">Export document</h2>
+      <p>Choose a format for a copy outside your OrbOffice workspace.</p>
+      <div class="export-options">
+        <button class="export-option" type="button" data-export-format="orbdoc">
+          <strong>OrbOffice document</strong><span>.orbdoc · Keeps editable document structure</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="docx">
+          <strong>Word document</strong><span>.docx · Opens in Microsoft Word and compatible editors</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="txt">
+          <strong>Plain text</strong><span>.txt · Text only, no formatting</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="md">
+          <strong>Markdown</strong><span>.md · Headings, lists, links, quotes, and tables</span>
+        </button>
+        <button class="export-option" type="button" data-export-format="html">
+          <strong>HTML document</strong><span>.html · Opens in a web browser</span>
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog class="modal" id="header-footer-dialog" aria-labelledby="header-footer-title">
+    <form class="modal-card" id="header-footer-form">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · PAGE LAYOUT</span>
+        <button class="modal-close" type="button" data-close="header-footer-dialog" aria-label="Close header and footer settings">×</button>
+      </div>
+      <h2 id="header-footer-title">Header and footer</h2>
+      <p>These text fields repeat on printed pages. They are not part of the editable document body.</p>
+      <label class="field-label" for="page-header-input">Header text</label>
+      <input class="text-field" id="page-header-input" type="text" maxlength="120" autocomplete="off" placeholder="Optional header">
+      <label class="field-label find-replace-label" for="page-footer-input">Footer text</label>
+      <input class="text-field" id="page-footer-input" type="text" maxlength="120" autocomplete="off" placeholder="Optional footer">
+      <label class="field-label find-replace-label" for="proofing-language-select">Proofing language</label>
+      <select class="text-field" id="proofing-language-select" aria-label="Proofing language">
+        <option value="auto">Browser default (undetermined)</option>
+        <option value="en-US">English (United States)</option>
+        <option value="tr-TR">Turkish (Türkiye)</option>
+        <option value="de-DE">German</option>
+        <option value="fr-FR">French</option>
+        <option value="es-ES">Spanish</option>
+      </select>
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" data-close="header-footer-dialog">Cancel</button>
+        <button class="button button-primary" type="submit">Apply</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="modal outline-dialog" id="outline-dialog" aria-labelledby="outline-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · NAVIGATION</span>
+        <button class="modal-close" type="button" data-close="outline-dialog" aria-label="Close document outline">×</button>
+      </div>
+      <h2 id="outline-dialog-title">Document outline</h2>
+      <p>Navigate using the headings in this document.</p>
+      <div id="outline-list" class="outline-list" role="group" aria-label="Document headings"></div>
+    </div>
+  </dialog>
+
+  <dialog class="modal find-dialog" id="find-dialog" aria-labelledby="find-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · EDIT</span>
+        <button class="modal-close" type="button" data-close="find-dialog" aria-label="Close find and replace">×</button>
+      </div>
+      <h2 id="find-dialog-title">Find and replace</h2>
+      <p>Searches the current document. Refine matches with the options below.</p>
+      <label class="field-label" for="find-input">Find</label>
+      <input class="text-field" id="find-input" type="search" autocomplete="off" placeholder="Text to find">
+      <div class="find-options">
+        <label><input id="find-case-sensitive" type="checkbox" checked> Match case</label>
+        <label><input id="find-whole-word" type="checkbox"> Whole words only</label>
+      </div>
+      <label class="field-label find-replace-label" for="replace-input">Replace with</label>
+      <input class="text-field" id="replace-input" type="text" autocomplete="off" placeholder="Replacement text">
+      <p class="find-status" id="find-status" role="status" aria-live="polite">Enter text to search.</p>
+      <div class="modal-actions find-actions">
+        <button class="button button-secondary" id="replace-all-button" type="button">Replace all</button>
+        <button class="button button-secondary" id="replace-one-button" type="button">Replace</button>
+        <button class="button button-primary" id="find-next-button" type="button">Find next</button>
+      </div>
+    </div>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>

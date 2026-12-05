@@ -18,6 +18,8 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -27,8 +29,23 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
 
+      - name: Run document integrity tests
+        run: cargo test --manifest-path src-tauri/Cargo.toml
+
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/main.js
+        run: |
+          node --check frontend/main.js
+          node --check frontend/markdown.js
+          node --check frontend/docx.js
+
+      - name: Test document export conversion
+        run: |
+          npm run test:markdown
+          npm run test:docx
+          npm run test:search
+
+      - name: Check patch whitespace
+        run: git diff --check HEAD^ HEAD
 
       - name: Install Tauri CLI
         run: npm install
