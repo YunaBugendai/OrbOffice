@@ -317,3 +317,8 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .outline-h2{padding-left:23px}
 .outline-h3{padding-left:38px;color:#73778d}
 .outline-empty{margin:0!important;padding:14px;border:1px dashed #dfe1eb;border-radius:8px;color:#898da1!important;font-size:11px!important}
+
+
+.find-options{display:flex;flex-wrap:wrap;gap:14px;margin:10px 0 15px;color:#6e7187;font-size:11px}
+.find-options label{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+.find-options input{accent-color:#655dd7}
