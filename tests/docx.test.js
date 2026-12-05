@@ -13,6 +13,9 @@ function element(tagName, children = [], attributes = {}, style = {}) {
     getAttribute(name) {
       return Object.hasOwn(attributes, name) ? attributes[name] : null;
     },
+    get textContent() {
+      return children.map(child => child.textContent ?? child.nodeValue ?? "").join("");
+    },
     querySelectorAll(selector) {
       if (selector !== "tr") return [];
       const found = [];
@@ -159,6 +162,13 @@ test("imports Word headings, hyperlinks, and page settings into editor HTML", ()
   const headerDocument = documentNode(node("hdr", [
     node("p", [node("r", [node("t", [textNode("Internal header")])])])
   ]));
+  const turkishStylesDocument = documentNode(node("styles", [
+    node("docDefaults", [
+      node("rPrDefault", [
+        node("rPr", [node("lang", [], { val: "tr-TR" })])
+      ])
+    ])
+  ]));
   const footerDocument = documentNode(node("ftr", [
     node("p", [node("r", [node("t", [textNode("Page footer")])])])
   ]));
@@ -168,7 +178,7 @@ test("imports Word headings, hyperlinks, and page settings into editor HTML", ()
     ["word", wordDocument],
     ["relationships", relationshipsDocument],
     ["numbering", emptyDocument],
-    ["styles", emptyDocument],
+    ["styles", turkishStylesDocument],
     ["header", headerDocument],
     ["footer", footerDocument]
   ]);
@@ -194,7 +204,7 @@ test("imports Word headings, hyperlinks, and page settings into editor HTML", ()
     assert.equal(imported.pageLayout.margin, "normal");
     assert.equal(imported.pageLayout.header, "Internal header");
     assert.equal(imported.pageLayout.footer, "Page footer");
-    assert.equal(imported.pageLayout.proofingLanguage, "auto");
+    assert.equal(imported.pageLayout.proofingLanguage, "tr-TR");
   } finally {
     globalThis.DOMParser = originalParser;
   }
