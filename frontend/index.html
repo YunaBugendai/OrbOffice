@@ -124,6 +124,49 @@
           <span class="writer-count" id="writer-count">0 words · 0 characters</span>
         </div>
         <div class="writer-toolbar" role="toolbar" aria-label="Text formatting">
+          <div class="toolbar-group toolbar-font-controls" aria-label="Font settings">
+            <label class="sr-only" for="font-family-select">Font family</label>
+            <select id="font-family-select" class="toolbar-select font-family-select" aria-label="Font family">
+              <option value="Arial, sans-serif">Arial</option>
+              <option value="Georgia, serif">Georgia</option>
+              <option value="'Times New Roman', Times, serif">Times New Roman</option>
+              <option value="Verdana, sans-serif">Verdana</option>
+              <option value="'Courier New', monospace">Courier New</option>
+              <option value="'Trebuchet MS', sans-serif">Trebuchet</option>
+            </select>
+            <label class="sr-only" for="font-size-select">Font size in points</label>
+            <select id="font-size-select" class="toolbar-select font-size-select" aria-label="Font size">
+              <option value="">Size</option>
+              <option value="8pt">8</option><option value="9pt">9</option>
+              <option value="10pt">10</option><option value="11pt">11</option>
+              <option value="12pt" selected>12</option><option value="14pt">14</option>
+              <option value="16pt">16</option><option value="18pt">18</option>
+              <option value="20pt">20</option><option value="24pt">24</option>
+              <option value="28pt">28</option><option value="32pt">32</option>
+              <option value="36pt">36</option><option value="48pt">48</option>
+              <option value="72pt">72</option>
+            </select>
+            <label class="color-control" title="Text color">
+              <span class="sr-only">Text color</span>
+              <input id="font-color-input" type="color" value="#33364b" aria-label="Text color">
+            </label>
+          </div>
+          <span class="toolbar-divider"></span>
+          <div class="toolbar-group toolbar-page-controls" aria-label="Page layout">
+            <label class="sr-only" for="page-size-select">Page size</label>
+            <select id="page-size-select" class="toolbar-select" aria-label="Page size">
+              <option value="A4">A4</option><option value="Letter">Letter</option>
+            </select>
+            <label class="sr-only" for="page-orientation-select">Page orientation</label>
+            <select id="page-orientation-select" class="toolbar-select" aria-label="Page orientation">
+              <option value="portrait">Portrait</option><option value="landscape">Landscape</option>
+            </select>
+            <label class="sr-only" for="page-margin-select">Page margins</label>
+            <select id="page-margin-select" class="toolbar-select" aria-label="Page margins">
+              <option value="narrow">Narrow</option><option value="normal" selected>Normal</option><option value="wide">Wide</option>
+            </select>
+          </div>
+          <span class="toolbar-divider"></span>
           <div class="toolbar-group" aria-label="Character formatting">
             <button type="button" data-command="bold" data-toggle="true" title="Bold" aria-label="Bold" aria-pressed="false"><strong>B</strong></button>
             <button type="button" data-command="italic" data-toggle="true" title="Italic" aria-label="Italic" aria-pressed="false"><em>I</em></button>
