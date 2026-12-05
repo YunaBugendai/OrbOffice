@@ -777,7 +777,6 @@ function openDocumentOutline(){
       const button=document.createElement("button");
       button.type="button";
       button.className="outline-item outline-"+heading.tagName.toLowerCase();
-      button.setAttribute("role","listitem");
       button.textContent=(heading.textContent||"").trim();
       button.title="Go to heading "+(index+1);
       button.addEventListener("click",()=>{
