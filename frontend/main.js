@@ -100,6 +100,7 @@ function showWorkspace(view="overview") {
 }
 async function openWriter(id) {
   if (state.activeDocument?.id === id) return;
+  if(el.findDialog.open)el.findDialog.close();
   if (!(await ensureCurrentDocumentSaved())) {
     toast("Your current document could not be saved. It has been left open.");
     return;
@@ -167,6 +168,7 @@ async function closeWriter() {
     toast("Your changes are still unsaved. Resolve the save error before leaving this document.");
     return;
   }
+  if(el.findDialog.open)el.findDialog.close();
   state.activeDocument=null;
   showWorkspace("overview");
 }
