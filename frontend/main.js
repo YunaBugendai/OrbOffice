@@ -15,7 +15,7 @@ const el = {
   deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
-const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A"]);
+const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
 
 function toast(message) {
   el.toast.textContent = message;
@@ -302,6 +302,29 @@ writerToolbar.querySelector('[data-action="link"]').addEventListener("click",()=
   document.execCommand("createLink",false,parsed.href);
   markDirty();
   updateToolbarState();
+});
+
+writerToolbar.querySelector('[data-action="table"]').addEventListener("click",()=>{
+  const rowInput=window.prompt("Number of rows (1–20):","3");
+  if(rowInput===null)return;
+  const columnInput=window.prompt("Number of columns (1–10):","3");
+  if(columnInput===null)return;
+  const rows=Number(rowInput), columns=Number(columnInput);
+  if(!Number.isInteger(rows)||rows<1||rows>20||!Number.isInteger(columns)||columns<1||columns>10){
+    toast("Choose 1–20 rows and 1–10 columns.");
+    return;
+  }
+
+  const header=window.confirm("Use the first row as a header?");
+  const rowMarkup=Array.from({length:rows},(_,rowIndex)=>{
+    const cellTag=header&&rowIndex===0?"th":"td";
+    const cells=Array.from({length:columns},()=>"<"+cellTag+"><br></"+cellTag+">").join("");
+    return "<tr>"+cells+"</tr>";
+  }).join("");
+  const tableMarkup="<table><tbody>"+rowMarkup+"</tbody></table><p><br></p>";
+  el.editor.focus();
+  document.execCommand("insertHTML",false,tableMarkup);
+  markDirty();
 });
 
 function updateToolbarState(){
