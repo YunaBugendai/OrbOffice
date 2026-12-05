@@ -323,9 +323,13 @@
         <button class="modal-close" type="button" data-close="find-dialog" aria-label="Close find and replace">×</button>
       </div>
       <h2 id="find-dialog-title">Find and replace</h2>
-      <p>Searches the current document. Matching is case-sensitive.</p>
+      <p>Searches the current document. Refine matches with the options below.</p>
       <label class="field-label" for="find-input">Find</label>
       <input class="text-field" id="find-input" type="search" autocomplete="off" placeholder="Text to find">
+      <div class="find-options">
+        <label><input id="find-case-sensitive" type="checkbox" checked> Match case</label>
+        <label><input id="find-whole-word" type="checkbox"> Whole words only</label>
+      </div>
       <label class="field-label find-replace-label" for="replace-input">Replace with</label>
       <input class="text-field" id="replace-input" type="text" autocomplete="off" placeholder="Replacement text">
       <p class="find-status" id="find-status" role="status" aria-live="polite">Enter text to search.</p>
