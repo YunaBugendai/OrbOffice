@@ -74,6 +74,26 @@ fn escape_html_text(value: &str) -> String {
     escaped
 }
 
+fn export_destination(path: PathBuf, extension: &str) -> (PathBuf, bool) {
+    let selected_extension = path.extension().and_then(|value| value.to_str());
+    if selected_extension.is_some_and(|value| value.eq_ignore_ascii_case(extension)) {
+        return (path, false);
+    }
+    if selected_extension.is_none() {
+        let mut path = path;
+        path.set_extension(extension);
+        return (path, false);
+    }
+
+    let file_name = path
+        .file_name()
+        .map(|value| value.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "Untitled".to_string());
+    let mut path = path;
+    path.set_file_name(format!("{file_name}.{extension}"));
+    (path, true)
+}
+
 fn now_millis() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -439,12 +459,15 @@ async fn export_document(
         return Ok(None);
     };
 
-    let mut destination = selected
+    let selected_path = selected
         .into_path()
         .map_err(|error| format!("Could not access the selected export path: {error}"))?;
-    let selected_extension = destination.extension().and_then(|value| value.to_str());
-    if !selected_extension.is_some_and(|value| value.eq_ignore_ascii_case(extension)) {
-        destination.set_extension(extension);
+    let (destination, extension_was_appended) = export_destination(selected_path, extension);
+    if extension_was_appended && destination.exists() {
+        return Err(format!(
+            "The required export filename already exists: {}. Choose a different name or use the matching extension.",
+            destination.display()
+        ));
     }
 
     fs::write(&destination, bytes)
@@ -508,6 +531,19 @@ mod tests {
     fn filename_stem_removes_path_and_windows_reserved_characters() {
         assert_eq!(safe_file_stem("Project: notes/2026?"), "Project_ notes_2026_");
         assert_eq!(safe_file_stem("...  "), "Untitled document");
+    }
+
+    #[test]
+    fn export_extension_is_appended_without_replacing_user_suffix() {
+        let selected = PathBuf::from("notes.backup");
+        let (destination, appended) = export_destination(selected, "txt");
+        assert_eq!(destination, PathBuf::from("notes.backup.txt"));
+        assert!(appended);
+
+        let selected = PathBuf::from("notes");
+        let (destination, appended) = export_destination(selected, "txt");
+        assert_eq!(destination, PathBuf::from("notes.txt"));
+        assert!(!appended);
     }
 
     #[test]
