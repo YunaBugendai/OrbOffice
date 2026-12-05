@@ -1,4 +1,5 @@
 import { htmlToMarkdown } from "./markdown.js";
+import { findTextRanges } from "./search.js";
 import { buildDocxParts, docxImportToHtml } from "./docx.js";
 
 const invoke = (...args) => {
@@ -666,25 +667,14 @@ function collectFindMatches(query,caseSensitive=true,wholeWord=false){
     previousBlock=block;
   }
 
-  const escaped=query.replace(/[.*+?^$(){}|[\]\\]/gu,"\\$&");
-  const flags=caseSensitive?"gu":"giu";
-  const pattern=wholeWord
-    ?"(?<![\\p{L}\\p{N}_])"+escaped+"(?![\\p{L}\\p{N}_])"
-    :escaped;
-  let matcher;
-  try{matcher=new RegExp(pattern,flags);}catch{return [];}
+  const result=findTextRanges(text,query,{caseSensitive,wholeWord,maxMatches:10000});
+  state.findTruncated=result.truncated;
   const matches=[];
-  const maxMatches=10000;
   let startSegmentIndex=0;
   let endSegmentIndex=0;
-  let match;
-  while((match=matcher.exec(text))!==null){
-    if(matches.length>=maxMatches){
-      state.findTruncated=true;
-      break;
-    }
-    const position=match.index;
-    const end=position+match[0].length;
+  for(const found of result.matches){
+    const position=found.start;
+    const end=found.end;
     while(startSegmentIndex<segments.length&&position>=segments[startSegmentIndex].end){
       startSegmentIndex++;
     }
@@ -693,7 +683,7 @@ function collectFindMatches(query,caseSensitive=true,wholeWord=false){
     }
     const startSegment=segments[startSegmentIndex];
     const endSegment=segments[endSegmentIndex];
-    if(startSegment&&endSegment&&position>=startSegment.start&&end> endSegment.start&&end<=endSegment.end){
+    if(startSegment&&endSegment&&position>=startSegment.start&&end>endSegment.start&&end<=endSegment.end){
       matches.push({
         startNode:startSegment.node,
         startOffset:position-startSegment.start,
