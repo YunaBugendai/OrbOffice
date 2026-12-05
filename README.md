@@ -20,9 +20,9 @@ For test builds before a tagged release, open [Actions → Desktop build](https:
 
 - Native desktop window powered by Tauri 2.
 - Plain HTML, CSS, and JavaScript frontend. No React, Vue, Vite, or frontend runtime framework.
-- **Orb Write:** local document editor with bold, italic, underline, selectable fonts and point sizes, text color, line spacing, headings, lists, quotes, paragraph alignment, indentation, links, tables, horizontal rules, manual page breaks, repeating print headers and footers, find/replace, heading-based document outline, A4/Letter page layout, print/PDF output, keyboard shortcuts, undo/redo, word count, and automatic saving.
+- **Orb Write:** local document editor with bold, italic, underline, selectable fonts and point sizes, text color, line spacing, headings, lists, quotes, paragraph alignment, indentation, links, tables, horizontal rules, manual page breaks, repeating print headers and footers, find/replace, heading-based document outline, A4/Letter page layout, print/PDF output, OrbOffice/Markdown/HTML/plain-text export, keyboard shortcuts, undo/redo, word count, and automatic saving.
 - Create, list, search, rename, import, export, edit, and delete OrbOffice documents.
-- Export Orb Write documents as editable .orbdoc files, plain .txt text, or standalone .html documents.
+- Export Orb Write documents as editable .orbdoc files, plain .txt text, Markdown .md files, or standalone .html documents.
 - Page size, orientation, and margins are stored per document; older documents default to A4 portrait with normal margins.
 - Documents are stored in the operating system's application-data directory.
 - Saves are written to a temporary file before replacing the current document.
