@@ -278,3 +278,256 @@ export function buildDocxParts(root, pageLayout = {}, title = "") {
     footerXml: headerFooterXml("ftr", pageLayout.footer || "")
   };
 }
+
+
+const WML = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
+const RELS = "http://schemas.openxmlformats.org/package/2006/relationships";
+const SAFE_FONTS = new Set(["Arial", "Georgia", "Times New Roman", "Verdana", "Courier New", "Trebuchet MS"]);
+
+function wordChild(node, localName) {
+  return Array.from(node?.children || []).find(child =>
+    child.namespaceURI === WML && child.localName === localName
+  ) || null;
+}
+
+function wordChildren(node, localName) {
+  return Array.from(node?.children || []).filter(child =>
+    child.namespaceURI === WML && child.localName === localName
+  );
+}
+
+function wordAttr(node, name) {
+  return node?.getAttributeNS(WML, name) || node?.getAttribute("w:" + name) || "";
+}
+
+function htmlEscape(value) {
+  return String(value || "")
+    .replace(/&/gu, "&amp;")
+    .replace(/</gu, "&lt;")
+    .replace(/>/gu, "&gt;")
+    .replace(/"/gu, "&quot;")
+    .replace(/'/gu, "&#39;");
+}
+
+function parseWordXml(value, partName) {
+  if (!value) return null;
+  const document = new DOMParser().parseFromString(value, "application/xml");
+  if (document.getElementsByTagName("parsererror").length) {
+    throw new Error("The Word document contains invalid " + partName + " XML.");
+  }
+  return document;
+}
+
+function relationshipMap(xml) {
+  const document = parseWordXml(xml, "relationship");
+  const map = new Map();
+  if (!document) return map;
+  Array.from(document.getElementsByTagNameNS(RELS, "Relationship")).forEach(relation => {
+    const id = relation.getAttribute("Id") || "";
+    const target = relation.getAttribute("Target") || "";
+    const mode = relation.getAttribute("TargetMode") || "";
+    if (id && mode === "External" && /^(https?:|mailto:)/iu.test(target)) map.set(id, target);
+  });
+  return map;
+}
+
+function numberingMap(xml) {
+  const document = parseWordXml(xml, "numbering");
+  const formats = new Map();
+  if (!document) return formats;
+
+  const abstractFormats = new Map();
+  Array.from(document.getElementsByTagNameNS(WML, "abstractNum")).forEach(abstractNum => {
+    const id = wordAttr(abstractNum, "abstractNumId");
+    const level = wordChild(abstractNum, "lvl");
+    const numFmt = wordChild(level, "numFmt");
+    abstractFormats.set(id, wordAttr(numFmt, "val") || "bullet");
+  });
+
+  Array.from(document.getElementsByTagNameNS(WML, "num")).forEach(num => {
+    const id = wordAttr(num, "numId");
+    const abstractNumId = wordAttr(wordChild(num, "abstractNumId"), "val");
+    const format = abstractFormats.get(abstractNumId) || "bullet";
+    formats.set(id, format === "bullet" ? "ul" : "ol");
+  });
+  return formats;
+}
+
+function convertWordRun(run, links) {
+  const rPr = wordChild(run, "rPr");
+  const bold = Boolean(wordChild(rPr, "b"));
+  const italic = Boolean(wordChild(rPr, "i"));
+  const underline = wordChild(rPr, "u") && wordAttr(wordChild(rPr, "u"), "val") !== "none";
+  const style = [];
+  const fonts = wordChild(rPr, "rFonts");
+  const font = wordAttr(fonts, "ascii") || wordAttr(fonts, "hAnsi");
+  if (SAFE_FONTS.has(font)) style.push("font-family:" + font);
+  const sizeValue = Number(wordAttr(wordChild(rPr, "sz"), "val"));
+  const size = sizeValue > 0 ? sizeValue / 2 : 0;
+  if ([8,9,10,11,12,14,16,18,20,24,28,32,36,48,72].includes(size)) style.push("font-size:" + size + "pt");
+  const color = wordAttr(wordChild(rPr, "color"));
+  if (/^[0-9a-f]{6}$/iu.test(color)) style.push("color:#" + color);
+
+  let content = "";
+  Array.from(run.children || []).forEach(child => {
+    if (child.namespaceURI !== WML) return;
+    if (child.localName === "t" || child.localName === "delText") {
+      content += htmlEscape(child.textContent || "");
+    } else if (child.localName === "tab") {
+      content += "&#9;";
+    } else if (child.localName === "br") {
+      content += wordAttr(child, "type") === "page"
+        ? '<hr data-orb-page-break="true"><p><br></p>'
+        : "<br>";
+    } else if (child.localName === "lastRenderedPageBreak") {
+      content += '<hr data-orb-page-break="true"><p><br></p>';
+    }
+  });
+
+  if (style.length) content = '<span style="' + style.join(";") + '">' + content + "</span>";
+  if (underline) content = "<u>" + content + "</u>";
+  if (italic) content = "<em>" + content + "</em>";
+  if (bold) content = "<strong>" + content + "</strong>";
+  return content;
+}
+
+function convertWordInline(parent, links) {
+  let html = "";
+  Array.from(parent?.children || []).forEach(child => {
+    if (child.namespaceURI !== WML) return;
+    if (child.localName === "r") {
+      html += convertWordRun(child, links);
+    } else if (child.localName === "hyperlink") {
+      const id = child.getAttributeNS(R_NS, "id") || child.getAttribute("r:id") || "";
+      const href = links.get(id);
+      const content = convertWordInline(child, links);
+      html += href ? '<a href="' + htmlEscape(href) + '">' + content + "</a>" : content;
+    }
+  });
+  return html;
+}
+
+function paragraphInfo(paragraph, links, nums) {
+  const pPr = wordChild(paragraph, "pPr");
+  const styleId = wordAttr(wordChild(pPr, "pStyle"), "val");
+  const numPr = wordChild(pPr, "numPr");
+  const numId = wordAttr(wordChild(numPr, "numId"), "val");
+  const level = Number(wordAttr(wordChild(numPr, "ilvl"), "val")) || 0;
+  const listType = numId ? (nums.get(numId) || "ul") : "";
+  let tag = "p";
+  if (/^Heading1$/iu.test(styleId)) tag = "h1";
+  else if (/^Heading2$/iu.test(styleId)) tag = "h2";
+  else if (/^Heading3$/iu.test(styleId)) tag = "h3";
+  else if (/^Title$/iu.test(styleId)) tag = "h1";
+  else if (/^Quote$/iu.test(styleId)) tag = "blockquote";
+
+  const style = [];
+  const alignment = wordAttr(wordChild(pPr, "jc"), "val");
+  if (alignment === "center" || alignment === "right" || alignment === "left") style.push("text-align:" + alignment);
+  else if (alignment === "both" || alignment === "distribute") style.push("text-align:justify");
+
+  const spacing = Number(wordAttr(wordChild(pPr, "spacing"), "line"));
+  if (spacing > 0) {
+    const ratio = spacing / 240;
+    const allowed = [1,1.15,1.5,2];
+    const closest = allowed.reduce((best, candidate) =>
+      Math.abs(candidate - ratio) < Math.abs(best - ratio) ? candidate : best, allowed[0]);
+    if (Math.abs(closest - ratio) < 0.06) style.push("line-height:" + closest);
+  }
+
+  const content = convertWordInline(paragraph, links);
+  const styleAttribute = style.length ? ' style="' + style.join(";") + '"' : "";
+  return {
+    html: "<" + tag + styleAttribute + ">" + content + "</" + tag + ">",
+    listType,
+    level
+  };
+}
+
+function convertWordTable(table, links) {
+  const rows = wordChildren(table, "tr");
+  const htmlRows = rows.map((row, rowIndex) => {
+    const cells = wordChildren(row, "tc").map(cell => {
+      const paragraphs = wordChildren(cell, "p").map(paragraph => paragraphInfo(paragraph, links, new Map()).html).join("");
+      const isHeader = rowIndex === 0 && Boolean(wordChild(wordChild(cell, "tcPr"), "shd"));
+      const tag = isHeader ? "th" : "td";
+      return "<" + tag + ">" + paragraphs + "</" + tag + ">";
+    }).join("");
+    return "<tr>" + cells + "</tr>";
+  }).join("");
+  return "<table><tbody>" + htmlRows + "</tbody></table>";
+}
+
+function readPartText(xml, rootName) {
+  const document = parseWordXml(xml, rootName);
+  if (!document) return "";
+  return Array.from(document.getElementsByTagNameNS(WML, "t"))
+    .map(node => node.textContent || "")
+    .join("");
+}
+
+function pageLayoutFromSection(section, header, footer) {
+  const size = wordChild(section, "pgSz");
+  const margin = wordChild(section, "pgMar");
+  const width = Number(wordAttr(size, "w"));
+  const height = Number(wordAttr(size, "h"));
+  const orientation = wordAttr(size, "orient") === "landscape" || width > height ? "landscape" : "portrait";
+  let pageSize = "A4";
+  if ((Math.abs(width - 12240) < 100 && Math.abs(height - 15840) < 100) ||
+      (Math.abs(width - 15840) < 100 && Math.abs(height - 12240) < 100)) {
+    pageSize = "Letter";
+  }
+  const left = Number(wordAttr(margin, "left")) || 1020;
+  const marginOptions = { narrow: 680, normal: 1020, wide: 1417 };
+  const marginName = Object.entries(marginOptions).reduce((best, [name, value]) =>
+    Math.abs(value - left) < Math.abs(marginOptions[best] - left) ? name : best, "normal");
+  return { pageSize, orientation, margin: marginName, header, footer };
+}
+
+export function docxImportToHtml(parts) {
+  const word = parseWordXml(parts.documentXml, "document");
+  if (!word) throw new Error("The Word document has no main document part.");
+  const body = word.getElementsByTagNameNS(WML, "body")[0];
+  if (!body) throw new Error("The Word document has no document body.");
+
+  const links = relationshipMap(parts.documentRelationshipsXml || "");
+  const numbers = numberingMap(parts.numberingXml || "");
+  const html = [];
+  let listType = "";
+  let listLevel = 0;
+  let listItems = [];
+
+  const flushList = () => {
+    if (!listItems.length) return;
+    html.push("<" + listType + ">" + listItems.map(item => "<li>" + item + "</li>").join("") + "</" + listType + ">");
+    listItems = [];
+    listType = "";
+    listLevel = 0;
+  };
+
+  Array.from(body.children || []).forEach(child => {
+    if (child.namespaceURI !== WML) return;
+    if (child.localName === "p") {
+      const info = paragraphInfo(child, links, numbers);
+      if (info.listType) {
+        if (listType !== info.listType || (listItems.length && listLevel !== info.level)) flushList();
+        listType = info.listType;
+        listLevel = info.level;
+        listItems.push(info.html.replace(/^<[^>]+>|<\/[^>]+>$/gu, ""));
+      } else {
+        flushList();
+        html.push(info.html);
+      }
+    } else if (child.localName === "tbl") {
+      flushList();
+      html.push(convertWordTable(child, links));
+    }
+  });
+  flushList();
+
+  const section = wordChild(body, "sectPr") || word.getElementsByTagNameNS(WML, "sectPr")[0];
+  const header = readPartText(parts.headerXml || "", "header");
+  const footer = readPartText(parts.footerXml || "", "footer");
+  const pageLayout = pageLayoutFromSection(section, header, footer);
+  return { html: html.join(""), pageLayout };
+}
