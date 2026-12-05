@@ -519,8 +519,12 @@ export function docxImportToHtml(parts) {
 
   const appendListItem = info => {
     const requestedLevel = Math.max(0, Math.min(8, info.level));
+    const openingEnd = info.html.indexOf(">");
+    const closingStart = info.html.lastIndexOf("</");
     const item = {
-      html: info.html.replace(/^<[^>]+>|<\\/[^>]+>$/gu, ""),
+      html: openingEnd >= 0 && closingStart > openingEnd
+        ? info.html.slice(openingEnd + 1, closingStart)
+        : info.html,
       children: []
     };
 
