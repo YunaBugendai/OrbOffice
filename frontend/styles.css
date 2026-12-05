@@ -203,6 +203,13 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-count{color:#a0a3b1;font-size:10px;white-space:nowrap}
 .writer-toolbar{display:flex;align-items:center;flex-wrap:wrap;gap:5px;flex:0 0 auto;padding:7px;border:1px solid #e9eaf1;border-radius:10px;background:#fff}
 .toolbar-group{display:flex;align-items:center;gap:3px}
+.toolbar-select{height:30px;max-width:112px;padding:0 7px;border:1px solid #e9eaf1;border-radius:6px;background:#fff;color:#555970;font:11px system-ui,sans-serif}
+.font-family-select{width:132px}
+.font-size-select{width:62px}
+.toolbar-select:focus-visible{outline:2px solid rgba(99,91,223,.35);outline-offset:1px}
+.color-control{display:flex;align-items:center;justify-content:center;width:30px;height:30px;border:1px solid #e9eaf1;border-radius:6px;background:#fff;cursor:pointer}
+.color-control input{width:19px;height:19px;padding:0;border:0;border-radius:4px;background:transparent;cursor:pointer}
+.toolbar-page-controls .toolbar-select{max-width:105px}
 .writer-toolbar button{min-width:32px;height:30px;padding:0 8px;border:0;border-radius:6px;background:transparent;color:#62667d;font-size:11px}
 .writer-toolbar button:hover,.writer-toolbar button[aria-pressed="true"]{background:#f1f0ff;color:#5d55d2}
 .writer-toolbar button:focus-visible{outline:2px solid rgba(99,91,223,.35);outline-offset:1px}
@@ -216,11 +223,11 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-editor th,.writer-editor td{min-width:55px;height:34px;padding:6px 9px;border:1px solid #dfe1eb;text-align:left;vertical-align:top}
 .writer-editor th{background:#f5f5fa;color:#46495f;font-weight:700}
 .writer-editor td:focus,.writer-editor th:focus{outline:2px solid rgba(99,91,223,.2);outline-offset:-2px}
-.writer-paper{min-height:0;flex:1 1 auto;overflow:auto;padding:23px;border:1px solid #e9eaf1;border-radius:13px;background:#fff;box-shadow:0 8px 24px rgba(35,36,72,.04)}
-.writer-editor{max-width:850px;min-height:100%;margin:0 auto;outline:0;color:#33364b;font-size:14px;line-height:1.8;overflow-wrap:anywhere}
+.writer-paper{min-height:0;flex:1 1 auto;overflow:auto;padding:28px 22px;border:1px solid #e3e5ec;border-radius:13px;background:#eceef3;box-shadow:inset 0 1px 3px rgba(35,36,72,.04)}
+.writer-editor{width:var(--page-width,794px);max-width:none;min-height:var(--page-height,1123px);box-sizing:border-box;margin:0 auto 26px;padding:var(--page-padding,68px);border:1px solid #e0e2e9;background:#fff;box-shadow:0 8px 22px rgba(35,36,72,.08);outline:0;color:#33364b;font-size:12pt;line-height:1.65;overflow-wrap:anywhere}
 .writer-editor:empty:before{content:attr(data-placeholder);color:#b0b2bf;pointer-events:none}
-.writer-editor h1{margin:18px 0 10px;color:#292b42;font-size:26px}
-.writer-editor h2{margin:16px 0 8px;color:#292b42;font-size:20px}
+.writer-editor h1{margin:18px 0 10px;color:#292b42;font-size:26pt}
+.writer-editor h2{margin:16px 0 8px;color:#292b42;font-size:20pt}
 .writer-editor p{margin:0 0 12px}
 .writer-editor ul,.writer-editor ol{padding-left:25px}
 .writer-editor blockquote{margin:12px 0;padding:8px 15px;border-left:3px solid #8c85df;color:#777b91;background:#f8f7ff}
@@ -256,7 +263,7 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
   .writer-title-row{display:block!important;margin:0 0 12mm!important;padding:0!important}
   .writer-title{display:block!important;width:100%!important;padding:0 0 4mm!important;border:0!important;border-bottom:1px solid #bbb!important;border-radius:0!important;background:#fff!important;color:#111!important;font-size:22pt!important;font-weight:700!important}
   .writer-paper{display:block!important;overflow:visible!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
-  .writer-editor{max-width:none!important;min-height:0!important;margin:0!important;color:#111!important;font-size:11pt!important;line-height:1.5!important;overflow:visible!important}
+  .writer-editor{width:auto!important;max-width:none!important;min-height:0!important;margin:0!important;padding:0!important;border:0!important;background:#fff!important;box-shadow:none!important;color:#111!important;font-size:11pt!important;line-height:1.5!important;overflow:visible!important}
   .writer-editor h1,.writer-editor h2,.writer-editor h3{color:#111!important;break-after:avoid-page}
   .writer-editor p,.writer-editor li{orphans:3;widows:3}
   .writer-editor blockquote{border-left:2px solid #777!important;background:#f5f5f5!important;color:#222!important;break-inside:avoid}
@@ -274,3 +281,12 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .export-option strong{font-size:12px}
 .export-option span{color:#9296a8;font-size:10px}
 @media print{#export-dialog{display:none!important}}
+
+
+/* Keep the page canvas readable on smaller desktop windows. */
+@media(max-width:960px){
+  .toolbar-font-controls,.toolbar-page-controls{flex-wrap:wrap}
+}
+@media(max-width:600px){
+  .writer-paper{padding:18px 12px}
+}
