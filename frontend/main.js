@@ -86,6 +86,11 @@ function showWorkspace(view="overview") {
   renderDocuments();
 }
 async function openWriter(id) {
+  if (state.activeDocument?.id === id) return;
+  if (!(await ensureCurrentDocumentSaved())) {
+    toast("Your current document could not be saved. It has been left open.");
+    return;
+  }
   try {
     const item=await invoke("read_document",{id});
     clearTimeout(state.saveTimer);
@@ -97,34 +102,59 @@ async function openWriter(id) {
   } catch(error) { toast("Could not open document: "+error); }
 }
 async function saveDocument() {
-  if (!state.activeDocument) return;
+  if (!state.activeDocument) return true;
   clearTimeout(state.saveTimer);
   if (state.saving) {
     await state.saving;
     if (state.dirty && !state.saveFailed) return saveDocument();
-    return;
+    return !state.dirty;
   }
+
   const title=el.title.value.trim(), content=cleanHtml(el.editor.innerHTML);
-  if (!title) { saveStatus("Title required",true); el.title.focus(); return; }
+  if (!title) {
+    saveStatus("Title required",true);
+    el.title.focus();
+    return false;
+  }
+
   saveStatus("Saving…");
   const id=state.activeDocument.id;
   state.saving=invoke("update_document",{id,title,content}).then(async updated=>{
     state.activeDocument={...state.activeDocument,...updated,title,content};
     if (el.title.value.trim()===title && cleanHtml(el.editor.innerHTML)===content) {
-      state.dirty=false; state.saveFailed=false; saveStatus("Saved");
+      state.dirty=false;
+      state.saveFailed=false;
+      saveStatus("Saved");
     } else {
-      state.dirty=true; saveStatus("Unsaved changes");
+      state.dirty=true;
+      saveStatus("Unsaved changes");
       state.saveTimer=setTimeout(()=>saveDocument(),300);
     }
     await loadDocuments(false);
   }).catch(error=>{
-    state.dirty=true; state.saveFailed=true; saveStatus("Save failed",true); toast("Could not save document: "+error);
+    state.dirty=true;
+    state.saveFailed=true;
+    saveStatus("Save failed",true);
+    toast("Could not save document: "+error);
   }).finally(()=>{state.saving=null;});
+
   await state.saving;
+  return !state.dirty;
 }
+
+async function ensureCurrentDocumentSaved() {
+  if (!state.activeDocument) return true;
+  if (state.dirty || state.saving) return saveDocument();
+  return true;
+}
+
 async function closeWriter() {
-  if (state.dirty) { await saveDocument(); if(state.dirty) return; }
-  state.activeDocument=null; showWorkspace("overview");
+  if (!(await ensureCurrentDocumentSaved())) {
+    toast("Your changes are still unsaved. Resolve the save error before leaving this document.");
+    return;
+  }
+  state.activeDocument=null;
+  showWorkspace("overview");
 }
 function actionButton(action,label,icon,extra="") {
   const button=document.createElement("button");
@@ -178,12 +208,27 @@ async function loadDocuments(loading=false) {
   }
 }
 async function createDocument() {
-  try { const created=await invoke("create_document"); await loadDocuments(false); await openWriter(created.id); }
-  catch(error) { toast("Could not create document: "+error); }
+  if (!(await ensureCurrentDocumentSaved())) {
+    toast("Your current document could not be saved. No new document was opened.");
+    return;
+  }
+  try {
+    const created=await invoke("create_document");
+    await loadDocuments(false);
+    await openWriter(created.id);
+  } catch(error) { toast("Could not create document: "+error); }
 }
 async function importDocument() {
-  try { const imported=await invoke("import_document"); if(!imported)return; await loadDocuments(false); await openWriter(imported.id); }
-  catch(error) { toast("Import failed: "+error); }
+  if (!(await ensureCurrentDocumentSaved())) {
+    toast("Your current document could not be saved. Import was cancelled.");
+    return;
+  }
+  try {
+    const imported=await invoke("import_document");
+    if(!imported)return;
+    await loadDocuments(false);
+    await openWriter(imported.id);
+  } catch(error) { toast("Import failed: "+error); }
 }
 function showRename(item) {
   state.renameTarget=item; el.renameInput.value=item.title; el.renameDialog.showModal(); el.renameInput.focus(); el.renameInput.select();
@@ -226,13 +271,25 @@ document.querySelectorAll(".writer-toolbar [data-command]").forEach(button=>butt
 document.querySelectorAll("[data-close]").forEach(button=>button.addEventListener("click",()=>document.getElementById(button.dataset.close)?.close()));
 document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener("click",async()=>{
   const view=button.dataset.view;
-  if(state.activeDocument&&state.dirty){await saveDocument();if(state.dirty)return;}
+  if (!(await ensureCurrentDocumentSaved())) {
+    toast("Your current document could not be saved. Navigation was cancelled.");
+    return;
+  }
   if(view==="write"){await createDocument();return;}
-  state.activeDocument=null;showWorkspace(view);if(view==="documents")el.search.focus();
+  state.activeDocument=null;
+  showWorkspace(view);
+  if(view==="documents")el.search.focus();
 }));
 document.addEventListener("keydown",event=>{
   if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="s"&&state.activeDocument){event.preventDefault();saveDocument();}
 });
 el.renameDialog.addEventListener("close",()=>{state.renameTarget=null;});
 el.deleteDialog.addEventListener("close",()=>{state.deleteTarget=null;});
+window.addEventListener("beforeunload",event=>{
+  if (state.dirty || state.saving) {
+    event.preventDefault();
+    event.returnValue="";
+  }
+});
+
 loadDocuments(true);
