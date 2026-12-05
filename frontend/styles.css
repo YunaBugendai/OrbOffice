@@ -266,3 +266,11 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
   .writer-editor a{color:#111!important;text-decoration:underline!important}
   .find-dialog,.toast,.sidebar,.topbar,#workspace-page{display:none!important}
 }
+
+
+.export-options{display:grid;gap:8px;margin-top:18px}
+.export-option{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 13px;border:1px solid #e7e8ef;border-radius:9px;background:#fff;color:#35374c;text-align:left}
+.export-option:hover{border-color:#c9c6ee;background:#fafaff}
+.export-option strong{font-size:12px}
+.export-option span{color:#9296a8;font-size:10px}
+@media print{#export-dialog{display:none!important}}
