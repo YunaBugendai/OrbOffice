@@ -43,7 +43,9 @@ const el = {
   pageHeader:document.querySelector("#page-header-input"),
   pageFooter:document.querySelector("#page-footer-input"),
   printHeader:document.querySelector("#writer-print-header"),
-  printFooter:document.querySelector("#writer-print-footer")
+  printFooter:document.querySelector("#writer-print-footer"),
+  outlineDialog:document.querySelector("#outline-dialog"),
+  outlineList:document.querySelector("#outline-list")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
 const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","SPAN","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
@@ -760,6 +762,43 @@ function replaceAllMatches(){
   el.findStatus.textContent="Replaced "+matches.length+" occurrence"+(matches.length===1?"":"s")+".";
 }
 
+function openDocumentOutline(){
+  if(!state.activeDocument)return;
+  el.outlineList.replaceChildren();
+  const headings=Array.from(el.editor.querySelectorAll("h1,h2,h3"))
+    .filter(heading=>(heading.textContent||"").trim());
+  if(!headings.length){
+    const empty=document.createElement("p");
+    empty.className="outline-empty";
+    empty.textContent="No headings yet. Apply H1, H2, or H3 to create an outline.";
+    el.outlineList.append(empty);
+  }else{
+    headings.forEach((heading,index)=>{
+      const button=document.createElement("button");
+      button.type="button";
+      button.className="outline-item outline-"+heading.tagName.toLowerCase();
+      button.setAttribute("role","listitem");
+      button.textContent=(heading.textContent||"").trim();
+      button.title="Go to heading "+(index+1);
+      button.addEventListener("click",()=>{
+        el.outlineDialog.close();
+        heading.scrollIntoView({block:"center",behavior:"auto"});
+        const range=document.createRange();
+        range.selectNodeContents(heading);
+        const selection=window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        el.editor.focus();
+        state.savedRange=range.cloneRange();
+        updateToolbarState();
+      });
+      el.outlineList.append(button);
+    });
+  }
+  el.outlineDialog.showModal();
+}
+
+writerToolbar.querySelector('[data-action="outline"]').addEventListener("click",openDocumentOutline);
 writerToolbar.querySelector('[data-action="find"]').addEventListener("click",()=>openFindDialog(false));
 el.findInput.addEventListener("input",()=>{
   state.findQuery="";
@@ -806,6 +845,7 @@ document.addEventListener("keydown",event=>{
   const key=event.key.toLowerCase();
   if(key==="s"){event.preventDefault();saveDocument();return;}
   if(key==="p"){event.preventDefault();if(el.findDialog.open)el.findDialog.close();window.print();return;}
+  if(key==="o"&&event.shiftKey){event.preventDefault();openDocumentOutline();return;}
   if(key==="f"){event.preventDefault();openFindDialog(false);return;}
   if(key==="h"){event.preventDefault();openFindDialog(true);return;}
   if(!el.editor.contains(document.activeElement))return;
