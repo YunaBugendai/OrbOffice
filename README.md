@@ -23,6 +23,9 @@ For test builds before a tagged release, open [Actions → Desktop build](https:
 - **Orb Write:** local document editor with bold, italic, underline, headings, lists, quotes, undo/redo, word count, and automatic saving.
 - Create, list, search, rename, import, edit, and delete OrbOffice documents.
 - Documents are stored in the operating system's application-data directory.
+- Saves are written to a temporary file before replacing the current document.
+- The previous valid version is retained as a local recovery backup; OrbOffice attempts to restore it if the main document is missing or damaged.
+- Deleting a document also removes its recovery backup.
 - Imported .orbdoc files are copied into the private workspace; the selected source file is not changed.
 - No account, cloud sync, telemetry, or application server.
 - 16 MB maximum document size.
