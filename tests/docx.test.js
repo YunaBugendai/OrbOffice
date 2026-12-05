@@ -40,8 +40,9 @@ test("builds a Word document with heading, bold text, and a hyperlink relationsh
   ]);
 
   const parts = buildDocxParts(root, { pageSize: "A4", orientation: "portrait", margin: "normal" }, "Orb notes");
-  assert.match(parts.documentXml, /w:styleId="Title"/);
+  assert.match(parts.documentXml, /w:pStyle w:val="Title"/);
   assert.match(parts.documentXml, /w:pStyle w:val="Heading1"/);
+  assert.match(parts.stylesXml, /w:styleId="Title"/);
   assert.match(parts.documentXml, /<w:b\/>/);
   assert.match(parts.documentXml, /w:hyperlink r:id="rId5"/);
   assert.match(parts.documentRelationshipsXml, /Target="https:\/\/example\.com\/guide" TargetMode="External"/);
