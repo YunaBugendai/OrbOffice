@@ -152,6 +152,7 @@
           </div>
           <span class="toolbar-divider"></span>
           <div class="toolbar-group" aria-label="Insert and history">
+            <button type="button" data-action="find" title="Find and replace" aria-label="Find and replace">Find</button>
             <button type="button" data-action="link" title="Insert link" aria-label="Insert link">Link</button>
             <button type="button" data-command="unlink" title="Remove link" aria-label="Remove link">Unlink</button>
             <button type="button" data-action="table" title="Insert table" aria-label="Insert table">Table</button>
@@ -189,6 +190,27 @@
     </div>
   </dialog>
 
+
+  <dialog class="modal find-dialog" id="find-dialog" aria-labelledby="find-dialog-title">
+    <div class="modal-card">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · EDIT</span>
+        <button class="modal-close" type="button" data-close="find-dialog" aria-label="Close find and replace">×</button>
+      </div>
+      <h2 id="find-dialog-title">Find and replace</h2>
+      <p>Searches the current document. Matching is case-sensitive.</p>
+      <label class="field-label" for="find-input">Find</label>
+      <input class="text-field" id="find-input" type="search" autocomplete="off" placeholder="Text to find">
+      <label class="field-label find-replace-label" for="replace-input">Replace with</label>
+      <input class="text-field" id="replace-input" type="text" autocomplete="off" placeholder="Replacement text">
+      <p class="find-status" id="find-status" role="status" aria-live="polite">Enter text to search.</p>
+      <div class="modal-actions find-actions">
+        <button class="button button-secondary" id="replace-all-button" type="button">Replace all</button>
+        <button class="button button-secondary" id="replace-one-button" type="button">Replace</button>
+        <button class="button button-primary" id="find-next-button" type="button">Find next</button>
+      </div>
+    </div>
+  </dialog>
 
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
