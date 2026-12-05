@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDocxParts } from "../frontend/docx.js";
+import { buildDocxParts, normalizeImportedPageLabel } from "../frontend/docx.js";
 
 const text = value => ({ nodeType: 3, nodeValue: value });
 function element(tagName, children = [], attributes = {}, style = {}) {
@@ -92,4 +92,10 @@ test("keeps plain text at the document root and drops unsupported link schemes",
   assert.match(parts.documentXml, /not clickable/);
   assert.doesNotMatch(parts.documentXml, /w:hyperlink/);
   assert.doesNotMatch(parts.documentRelationshipsXml, /javascript:/);
+});
+
+test("normalizes imported Word header and footer text", () => {
+  const normalized = normalizeImportedPageLabel("  Draft\u0000\n\tVersion  ");
+  assert.equal(normalized, "Draft Version");
+  assert.equal(normalizeImportedPageLabel("H".repeat(140)).length, 120);
 });
