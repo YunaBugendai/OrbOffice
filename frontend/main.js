@@ -316,12 +316,13 @@ writerToolbar.querySelector('[data-action="table"]').addEventListener("click",()
   }
 
   const header=window.confirm("Use the first row as a header?");
-  const rowMarkup=Array.from({length:rows},(_,rowIndex)=>{
-    const cellTag=header&&rowIndex===0?"th":"td";
+  const makeRow=cellTag=>{
     const cells=Array.from({length:columns},()=>"<"+cellTag+"><br></"+cellTag+">").join("");
     return "<tr>"+cells+"</tr>";
-  }).join("");
-  const tableMarkup="<table><tbody>"+rowMarkup+"</tbody></table><p><br></p>";
+  };
+  const headMarkup=header?"<thead>"+makeRow("th")+"</thead>":"";
+  const bodyRows=Array.from({length:rows-(header?1:0)},()=>makeRow("td")).join("");
+  const tableMarkup="<table>"+headMarkup+"<tbody>"+bodyRows+"</tbody></table><p><br></p>";
   el.editor.focus();
   document.execCommand("insertHTML",false,tableMarkup);
   markDirty();
@@ -352,12 +353,13 @@ document.querySelectorAll("[data-view]").forEach(button=>button.addEventListener
   if(view==="documents")el.search.focus();
 }));
 document.addEventListener("keydown",event=>{
-  if(!state.activeDocument || !el.editor.contains(document.activeElement))return;
+  if(!state.activeDocument)return;
   const modifier=event.ctrlKey||event.metaKey;
   if(!modifier)return;
   const key=event.key.toLowerCase();
-  const shortcuts={b:"bold",i:"italic",u:"underline",l:"justifyLeft",e:"justifyCenter",r:"justifyRight",j:"justifyFull"};
   if(key==="s"){event.preventDefault();saveDocument();return;}
+  if(!el.editor.contains(document.activeElement))return;
+  const shortcuts={b:"bold",i:"italic",u:"underline",l:"justifyLeft",e:"justifyCenter",r:"justifyRight",j:"justifyFull"};
   if(key==="k"){
     event.preventDefault();
     writerToolbar.querySelector('[data-action="link"]').click();
