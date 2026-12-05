@@ -140,6 +140,98 @@ function showWorkspace(view="overview") {
   breadcrumb(view==="documents"?"My documents":"Overview"); nav(view);
   renderDocuments();
 }
+function readPageLayout(){
+  return {
+    pageSize:el.pageSize.value,
+    orientation:el.pageOrientation.value,
+    margin:el.pageMargin.value
+  };
+}
+
+function applyPageLayout(layout=DEFAULT_PAGE_LAYOUT){
+  const pageSize=PAGE_DIMENSIONS[layout.pageSize]?layout.pageSize:DEFAULT_PAGE_LAYOUT.pageSize;
+  const orientation=["portrait","landscape"].includes(layout.orientation)?layout.orientation:DEFAULT_PAGE_LAYOUT.orientation;
+  const margin=PAGE_MARGINS[layout.margin]?layout.margin:DEFAULT_PAGE_LAYOUT.margin;
+  el.pageSize.value=pageSize;
+  el.pageOrientation.value=orientation;
+  el.pageMargin.value=margin;
+
+  const dimensions=PAGE_DIMENSIONS[pageSize];
+  const width=orientation==="landscape"?dimensions.height:dimensions.width;
+  const height=orientation==="landscape"?dimensions.width:dimensions.height;
+  const marginSettings=PAGE_MARGINS[margin];
+  el.paper.style.setProperty("--page-width",width+"px");
+  el.paper.style.setProperty("--page-height",height+"px");
+  el.paper.style.setProperty("--page-padding",marginSettings.pixels+"px");
+
+  let printStyle=document.querySelector("#dynamic-page-rule");
+  if(!printStyle){
+    printStyle=document.createElement("style");
+    printStyle.id="dynamic-page-rule";
+    document.head.append(printStyle);
+  }
+  printStyle.textContent="@page{size:"+pageSize+" "+orientation+";margin:"+marginSettings.millimeters+"mm}";
+}
+
+function updatePageLayout(){
+  if(!state.activeDocument)return;
+  const layout=readPageLayout();
+  applyPageLayout(layout);
+  state.activeDocument.pageLayout=layout;
+  markDirty();
+}
+
+function rememberEditorSelection(){
+  const selection=window.getSelection();
+  if(!selection||selection.rangeCount===0)return;
+  const range=selection.getRangeAt(0);
+  if(el.editor.contains(range.commonAncestorContainer))state.savedRange=range.cloneRange();
+}
+
+function restoreEditorSelection(){
+  const range=state.savedRange;
+  if(!range||!el.editor.contains(range.commonAncestorContainer))return null;
+  const selection=window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  el.editor.focus();
+  return range.cloneRange();
+}
+
+function editorBlockFor(node){
+  let element=node?.nodeType===Node.ELEMENT_NODE?node:node?.parentElement;
+  while(element&&element!==el.editor){
+    if(["P","DIV","H1","H2","H3","LI","BLOCKQUOTE","TD","TH"].includes(element.tagName))return element;
+    element=element.parentElement;
+  }
+  return el.editor;
+}
+
+function applySelectedInlineStyle(property,value){
+  const range=restoreEditorSelection();
+  if(!range||range.collapsed){
+    toast("Select text in the document before applying this format.");
+    return;
+  }
+  if(editorBlockFor(range.startContainer)!==editorBlockFor(range.endContainer)){
+    toast("Apply font formatting within one paragraph or table cell at a time.");
+    return;
+  }
+  const fragment=range.extractContents();
+  const span=document.createElement("span");
+  span.style[property]=value;
+  span.append(fragment);
+  range.insertNode(span);
+
+  const nextRange=document.createRange();
+  nextRange.selectNodeContents(span);
+  const selection=window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(nextRange);
+  state.savedRange=nextRange.cloneRange();
+  markDirty();
+}
+
 async function openWriter(id) {
   if (state.activeDocument?.id === id) return;
   if(el.findDialog.open)el.findDialog.close();
@@ -152,6 +244,8 @@ async function openWriter(id) {
     clearTimeout(state.saveTimer);
     state.activeDocument=item; state.dirty=false; state.saveFailed=false;
     el.title.value=item.title; el.editor.innerHTML=cleanHtml(item.content);
+    applyPageLayout(item.pageLayout||DEFAULT_PAGE_LAYOUT);
+    state.savedRange=null;
     state.findQuery=""; state.findMatches=[]; state.findIndex=-1; state.findTruncated=false;
     updateWordCount(); saveStatus("Saved");
     el.workspace.hidden=true; el.writer.hidden=false;
@@ -168,6 +262,7 @@ async function saveDocument() {
   }
 
   const title=el.title.value.trim(), content=cleanHtml(el.editor.innerHTML);
+  const pageLayout=readPageLayout();
   if (!title) {
     saveStatus("Title required",true);
     el.title.focus();
@@ -176,9 +271,11 @@ async function saveDocument() {
 
   saveStatus("Saving…");
   const id=state.activeDocument.id;
-  state.saving=invoke("update_document",{id,title,content}).then(async updated=>{
-    state.activeDocument={...state.activeDocument,...updated,title,content};
-    if (el.title.value.trim()===title && cleanHtml(el.editor.innerHTML)===content) {
+  state.saving=invoke("update_document",{id,title,content,pageLayout}).then(async updated=>{
+    const latestPageLayout=readPageLayout();
+    state.activeDocument={...state.activeDocument,...updated,title,content,pageLayout:latestPageLayout};
+    if (el.title.value.trim()===title && cleanHtml(el.editor.innerHTML)===content &&
+        JSON.stringify(latestPageLayout)===JSON.stringify(pageLayout)) {
       state.dirty=false;
       state.saveFailed=false;
       saveStatus("Saved");
@@ -362,6 +459,18 @@ writerToolbar.querySelectorAll("button").forEach(button=>{
   // Keep the editor selection active while clicking formatting controls.
   button.addEventListener("mousedown",event=>event.preventDefault());
 });
+el.fontFamily.addEventListener("change",()=>{
+  const family=FONT_FAMILIES.get(el.fontFamily.value.replace(/["']/gu,"").toLowerCase().replace(/\s+/gu," ").trim());
+  if(family)applySelectedInlineStyle("fontFamily",family);
+  el.fontFamily.value="";
+});
+el.fontSize.addEventListener("change",()=>{
+  const size=el.fontSize.value;
+  if(FONT_SIZES.has(size))applySelectedInlineStyle("fontSize",size);
+  el.fontSize.value="";
+});
+el.fontColor.addEventListener("change",()=>applySelectedInlineStyle("color",el.fontColor.value));
+[el.pageSize,el.pageOrientation,el.pageMargin].forEach(control=>control.addEventListener("change",updatePageLayout));
 writerToolbar.querySelectorAll("[data-command]").forEach(button=>button.addEventListener("click",()=>{
   el.editor.focus();
   document.execCommand(button.dataset.command,false,button.dataset.value||null);
@@ -593,6 +702,7 @@ function updateToolbarState(){
 }
 document.addEventListener("selectionchange",()=>{
   if(document.activeElement===el.editor || el.editor.contains(window.getSelection()?.anchorNode)){
+    rememberEditorSelection();
     updateToolbarState();
   }
 });
