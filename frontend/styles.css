@@ -241,3 +241,27 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-heading{align-items:flex-start}
 .writer-heading-actions{flex-wrap:wrap;justify-content:flex-end}
 }
+
+
+/* Print layout: clean A4 output without loading a PDF generation library. */
+@page{size:A4;margin:18mm}
+@media print{
+  html,body{width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;overflow:visible!important;background:#fff!important;scroll-behavior:auto!important}
+  body *{visibility:hidden!important}
+  #writer-page,#writer-page *{visibility:visible!important}
+  #writer-page[hidden]{display:none!important}
+  #writer-page{display:block!important;position:static!important;width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important;padding:0!important;margin:0!important;gap:0!important;background:#fff!important}
+  .writer-heading,.writer-toolbar,.writer-footer,.writer-count,.save-state{display:none!important}
+  .writer-title-row{display:block!important;margin:0 0 12mm!important;padding:0!important}
+  .writer-title{display:block!important;width:100%!important;padding:0 0 4mm!important;border:0!important;border-bottom:1px solid #bbb!important;border-radius:0!important;background:#fff!important;color:#111!important;font-size:22pt!important;font-weight:700!important}
+  .writer-paper{display:block!important;overflow:visible!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important;background:#fff!important;box-shadow:none!important}
+  .writer-editor{max-width:none!important;min-height:0!important;margin:0!important;color:#111!important;font-size:11pt!important;line-height:1.5!important;overflow:visible!important}
+  .writer-editor h1,.writer-editor h2,.writer-editor h3{color:#111!important;break-after:avoid-page}
+  .writer-editor p,.writer-editor li{orphans:3;widows:3}
+  .writer-editor blockquote{border-left:2px solid #777!important;background:#f5f5f5!important;color:#222!important;break-inside:avoid}
+  .writer-editor table{width:100%!important;border-collapse:collapse!important;break-inside:auto}
+  .writer-editor tr{break-inside:avoid;break-after:auto}
+  .writer-editor th,.writer-editor td{border:1px solid #777!important;background:#fff!important;color:#111!important}
+  .writer-editor a{color:#111!important;text-decoration:underline!important}
+  .find-dialog,.toast,.sidebar,.topbar,#workspace-page{display:none!important}
+}
