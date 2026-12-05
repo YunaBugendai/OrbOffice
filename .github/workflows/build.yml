@@ -33,7 +33,12 @@ jobs:
         run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - name: Check frontend JavaScript syntax
-        run: node --check frontend/main.js
+        run: |
+          node --check frontend/main.js
+          node --check frontend/markdown.js
+
+      - name: Test Markdown export conversion
+        run: npm run test:markdown
 
       - name: Check patch whitespace
         run: git diff --check HEAD^ HEAD
