@@ -3,13 +3,15 @@
 use serde::{Deserialize, Serialize};
 use std::{
     fs,
-    io::Write,
+    io::{Cursor, Read, Write},
     path::{Path, PathBuf},
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_dialog::DialogExt;
+use zip::write::SimpleFileOptions;
+use zip::{CompressionMethod, ZipWriter};
 
 const DOCUMENT_FORMAT: &str = "orb-office-document";
 const DOCUMENT_VERSION: u32 = 1;
@@ -39,6 +41,17 @@ impl Default for DocumentPageLayout {
             footer: String::new(),
         }
     }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DocxExportParts {
+    document_xml: String,
+    document_relationships_xml: String,
+    styles_xml: String,
+    numbering_xml: String,
+    header_xml: String,
+    footer_xml: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -452,6 +465,64 @@ fn update_document(
     write_document_file(&path, &document)?;
     Ok(summarize(&document, &path))
 }
+fn build_docx_package(parts: &DocxExportParts) -> Result<Vec<u8>, String> {
+    let files = [
+        ("word/document.xml", parts.document_xml.as_str()),
+        ("word/_rels/document.xml.rels", parts.document_relationships_xml.as_str()),
+        ("word/styles.xml", parts.styles_xml.as_str()),
+        ("word/numbering.xml", parts.numbering_xml.as_str()),
+        ("word/header1.xml", parts.header_xml.as_str()),
+        ("word/footer1.xml", parts.footer_xml.as_str()),
+    ];
+
+    let uncompressed_size: usize = files.iter().map(|(_, content)| content.len()).sum();
+    if uncompressed_size > MAX_DOCUMENT_BYTES as usize {
+        return Err("The Word document is larger than the current 16 MB limit.".to_string());
+    }
+
+    let mut writer = ZipWriter::new(Cursor::new(Vec::new()));
+    let options = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
+
+    let root_relationships = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>"#;
+    let content_types = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+  <Override PartName="/word/numbering.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.numbering+xml"/>
+  <Override PartName="/word/header1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.header+xml"/>
+  <Override PartName="/word/footer1.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footer+xml"/>
+</Types>"#;
+
+    for (path, content) in [
+        ("[Content_Types].xml", content_types),
+        ("_rels/.rels", root_relationships),
+    ]
+    .into_iter()
+    .chain(files.into_iter())
+    {
+        writer
+            .start_file(path, options)
+            .map_err(|error| format!("Could not create DOCX package: {error}"))?;
+        writer
+            .write_all(content.as_bytes())
+            .map_err(|error| format!("Could not write DOCX package: {error}"))?;
+    }
+
+    let bytes = writer
+        .finish()
+        .map_err(|error| format!("Could not finish DOCX package: {error}"))?
+        .into_inner();
+    if bytes.len() as u64 > MAX_DOCUMENT_BYTES {
+        return Err("The exported Word document is larger than the current 16 MB limit.".to_string());
+    }
+    Ok(bytes)
+}
+
 #[tauri::command]
 async fn export_document(
     app: AppHandle,
@@ -460,6 +531,7 @@ async fn export_document(
     content: String,
     plain_text: String,
     markdown: String,
+    docx_parts: Option<DocxExportParts>,
 ) -> Result<Option<String>, String> {
     let path = document_path(&app, &id)?;
     let mut document = read_document_file(&path)?;
@@ -488,6 +560,13 @@ async fn export_document(
             extension = "md";
             filter_name = "Markdown";
             markdown.into_bytes()
+        }
+        "docx" => {
+            extension = "docx";
+            filter_name = "Word document";
+            let parts = docx_parts.as_ref()
+                .ok_or_else(|| "The Word document content was not prepared.".to_string())?;
+            build_docx_package(parts)?
         }
         "html" => {
             extension = "html";
@@ -597,6 +676,45 @@ mod tests {
         if let Some(parent) = path.parent() {
             let _ = fs::remove_dir_all(parent);
         }
+    }
+
+    #[test]
+    fn docx_export_builds_a_valid_word_package() {
+        let parts = DocxExportParts {
+            document_xml: r#"<?xml version="1.0"?><w:document/>"#.to_string(),
+            document_relationships_xml: r#"<?xml version="1.0"?><Relationships/>"#.to_string(),
+            styles_xml: r#"<?xml version="1.0"?><w:styles/>"#.to_string(),
+            numbering_xml: r#"<?xml version="1.0"?><w:numbering/>"#.to_string(),
+            header_xml: r#"<?xml version="1.0"?><w:hdr/>"#.to_string(),
+            footer_xml: r#"<?xml version="1.0"?><w:ftr/>"#.to_string(),
+        };
+        let bytes = build_docx_package(&parts).expect("build Word package");
+        let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).expect("open Word package");
+        let mut document = String::new();
+        archive
+            .by_name("word/document.xml")
+            .expect("document part")
+            .read_to_string(&mut document)
+            .expect("read document part");
+        assert!(document.contains("<w:document"));
+        assert!(archive.by_name("[Content_Types].xml").is_ok());
+        assert!(archive.by_name("_rels/.rels").is_ok());
+        assert!(archive.by_name("word/numbering.xml").is_ok());
+        assert!(archive.by_name("word/header1.xml").is_ok());
+        assert!(archive.by_name("word/footer1.xml").is_ok());
+    }
+
+    #[test]
+    fn docx_export_rejects_oversized_parts() {
+        let parts = DocxExportParts {
+            document_xml: "x".repeat(MAX_DOCUMENT_BYTES as usize + 1),
+            document_relationships_xml: String::new(),
+            styles_xml: String::new(),
+            numbering_xml: String::new(),
+            header_xml: String::new(),
+            footer_xml: String::new(),
+        };
+        assert!(build_docx_package(&parts).is_err());
     }
 
     #[test]
