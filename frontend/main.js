@@ -3,7 +3,7 @@ const invoke = (...args) => {
   if (!api) throw new Error("OrbOffice must be run as a desktop application.");
   return api(...args);
 };
-const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"" };
+const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"", findTruncated:false };
 const el = {
   count:document.querySelector("#document-count"), sideCount:document.querySelector("#sidebar-count"),
   list:document.querySelector("#documents-container"), search:document.querySelector("#search-input"),
@@ -110,7 +110,7 @@ async function openWriter(id) {
     clearTimeout(state.saveTimer);
     state.activeDocument=item; state.dirty=false; state.saveFailed=false;
     el.title.value=item.title; el.editor.innerHTML=cleanHtml(item.content);
-    state.findQuery=""; state.findMatches=[]; state.findIndex=-1;
+    state.findQuery=""; state.findMatches=[]; state.findIndex=-1; state.findTruncated=false;
     updateWordCount(); saveStatus("Saved");
     el.workspace.hidden=true; el.writer.hidden=false;
     breadcrumb("Orb Write"); nav("write"); el.editor.focus();
@@ -283,6 +283,7 @@ el.editor.addEventListener("input",()=>{
   state.findQuery="";
   state.findMatches=[];
   state.findIndex=-1;
+  state.findTruncated=false;
 });
 el.title.addEventListener("input",markDirty);
 el.saveButton.addEventListener("click",saveDocument);
@@ -353,6 +354,7 @@ function nearestTextBlock(node){
 }
 
 function collectFindMatches(query){
+  state.findTruncated=false;
   if(!query)return [];
   const walker=document.createTreeWalker(el.editor,NodeFilter.SHOW_TEXT);
   const segments=[];
@@ -371,13 +373,26 @@ function collectFindMatches(query){
   }
 
   const matches=[];
+  const maxMatches=10000;
+  let startSegmentIndex=0;
+  let endSegmentIndex=0;
   let cursor=0;
   let position;
   while((position=text.indexOf(query,cursor))!==-1){
+    if(matches.length>=maxMatches){
+      state.findTruncated=true;
+      break;
+    }
     const end=position+query.length;
-    const startSegment=segments.find(segment=>position>=segment.start&&position<segment.end);
-    const endSegment=segments.find(segment=>end>segment.start&&end<=segment.end);
-    if(startSegment&&endSegment){
+    while(startSegmentIndex<segments.length&&position>=segments[startSegmentIndex].end){
+      startSegmentIndex++;
+    }
+    while(endSegmentIndex<segments.length&&end>segments[endSegmentIndex].end){
+      endSegmentIndex++;
+    }
+    const startSegment=segments[startSegmentIndex];
+    const endSegment=segments[endSegmentIndex];
+    if(startSegment&&endSegment&&position>=startSegment.start&&end> endSegment.start&&end<=endSegment.end){
       matches.push({
         startNode:startSegment.node,
         startOffset:position-startSegment.start,
@@ -439,7 +454,9 @@ function findNextMatch(){
   }
   state.findIndex=(state.findIndex+1)%state.findMatches.length;
   selectFindMatch(state.findMatches[state.findIndex]);
-  el.findStatus.textContent="Match "+(state.findIndex+1)+" of "+state.findMatches.length+".";
+  el.findStatus.textContent=state.findTruncated
+    ?"Match "+(state.findIndex+1)+" of 10,000+. Refine the search for full coverage."
+    :"Match "+(state.findIndex+1)+" of "+state.findMatches.length+".";
 }
 
 function replaceCurrentMatch(){
@@ -460,6 +477,7 @@ function replaceCurrentMatch(){
   state.findQuery="";
   state.findMatches=[];
   state.findIndex=-1;
+  state.findTruncated=false;
   el.findStatus.textContent="Replaced one occurrence. Select Find next to continue.";
 }
 
@@ -470,6 +488,10 @@ function replaceAllMatches(){
     return;
   }
   const matches=collectFindMatches(query);
+  if(state.findTruncated){
+    el.findStatus.textContent="More than 10,000 matches. Narrow the search before using Replace all.";
+    return;
+  }
   for(let index=matches.length-1;index>=0;index--){
     const range=rangeForMatch(matches[index]);
     range.deleteContents();
@@ -479,6 +501,7 @@ function replaceAllMatches(){
   state.findQuery="";
   state.findMatches=[];
   state.findIndex=-1;
+  state.findTruncated=false;
   el.findStatus.textContent="Replaced "+matches.length+" occurrence"+(matches.length===1?"":"s")+".";
 }
 
@@ -487,6 +510,7 @@ el.findInput.addEventListener("input",()=>{
   state.findQuery="";
   state.findMatches=[];
   state.findIndex=-1;
+  state.findTruncated=false;
   el.findStatus.textContent=el.findInput.value?"Ready to search.":"Enter text to search.";
 });
 document.querySelector("#find-next-button").addEventListener("click",findNextMatch);
