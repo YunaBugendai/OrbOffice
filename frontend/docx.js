@@ -466,10 +466,10 @@ function readPartText(xml, rootName) {
     .join("");
 }
 
-function safePageLabel(value) {
+export function normalizeImportedPageLabel(value) {
   return String(value || "")
-    .replace(/[\\u0000-\\u001F\\u007F]/gu, " ")
-    .replace(/\\s+/gu, " ")
+    .replace(/[\u0000-\u001F\u007F]/gu, " ")
+    .replace(/\s+/gu, " ")
     .trim()
     .slice(0, 120);
 }
@@ -534,8 +534,8 @@ export function docxImportToHtml(parts) {
   flushList();
 
   const section = wordChild(body, "sectPr") || word.getElementsByTagNameNS(WML, "sectPr")[0];
-  const header = safePageLabel(readPartText(parts.headerXml || "", "header"));
-  const footer = safePageLabel(readPartText(parts.footerXml || "", "footer"));
+  const header = normalizeImportedPageLabel(readPartText(parts.headerXml || "", "header"));
+  const footer = normalizeImportedPageLabel(readPartText(parts.footerXml || "", "footer"));
   const pageLayout = pageLayoutFromSection(section, header, footer);
   return { html: html.join(""), pageLayout };
 }
