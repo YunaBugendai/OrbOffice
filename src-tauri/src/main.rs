@@ -17,6 +17,24 @@ const MAX_DOCUMENT_BYTES: u64 = 16 * 1024 * 1024;
 static NEXT_DOCUMENT_ID: AtomicU64 = AtomicU64::new(0);
 static NEXT_TEMP_FILE_ID: AtomicU64 = AtomicU64::new(0);
 
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+struct DocumentPageLayout {
+    page_size: String,
+    orientation: String,
+    margin: String,
+}
+
+impl Default for DocumentPageLayout {
+    fn default() -> Self {
+        Self {
+            page_size: "A4".to_string(),
+            orientation: "portrait".to_string(),
+            margin: "normal".to_string(),
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct DocumentFile {
@@ -25,6 +43,8 @@ struct DocumentFile {
     id: String,
     title: String,
     content: String,
+    #[serde(default)]
+    page_layout: DocumentPageLayout,
     created_at: u64,
     modified_at: u64,
 }
@@ -124,6 +144,19 @@ fn document_path(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
     Ok(documents_dir(app)?.join(format!("{id}.orbdoc")))
 }
 
+fn validate_page_layout(layout: &DocumentPageLayout) -> Result<(), String> {
+    if !["A4", "Letter"].contains(&layout.page_size.as_str()) {
+        return Err("The document contains an unsupported page size.".to_string());
+    }
+    if !["portrait", "landscape"].contains(&layout.orientation.as_str()) {
+        return Err("The document contains an unsupported page orientation.".to_string());
+    }
+    if !["narrow", "normal", "wide"].contains(&layout.margin.as_str()) {
+        return Err("The document contains unsupported page margins.".to_string());
+    }
+    Ok(())
+}
+
 fn validate_document(document: &DocumentFile) -> Result<(), String> {
     if document.format != DOCUMENT_FORMAT || document.version != DOCUMENT_VERSION {
         return Err("This file is not a supported OrbOffice document.".to_string());
@@ -131,6 +164,7 @@ fn validate_document(document: &DocumentFile) -> Result<(), String> {
     if document.title.trim().is_empty() || document.title.chars().count() > 80 {
         return Err("The document contains an invalid title.".to_string());
     }
+    validate_page_layout(&document.page_layout)?;
     Ok(())
 }
 
@@ -297,6 +331,7 @@ fn create_document(app: AppHandle) -> Result<DocumentSummary, String> {
         id: id.clone(),
         title: "Untitled document".to_string(),
         content: String::new(),
+        page_layout: DocumentPageLayout::default(),
         created_at: now,
         modified_at: now,
     };
@@ -383,6 +418,7 @@ fn update_document(
     id: String,
     title: String,
     content: String,
+    page_layout: Option<DocumentPageLayout>,
 ) -> Result<DocumentSummary, String> {
     let title = title.trim();
     if title.is_empty() || title.chars().count() > 80 || title.chars().any(char::is_control) {
@@ -395,6 +431,10 @@ fn update_document(
     }
     document.title = title.to_string();
     document.content = content;
+    if let Some(page_layout) = page_layout {
+        validate_page_layout(&page_layout)?;
+        document.page_layout = page_layout;
+    }
     document.modified_at = now_millis();
     write_document_file(&path, &document)?;
     Ok(summarize(&document, &path))
@@ -504,6 +544,7 @@ mod tests {
             id: "doc-test-1".to_string(),
             title: "Integrity test".to_string(),
             content: content.to_string(),
+            page_layout: DocumentPageLayout::default(),
             created_at: 1,
             modified_at: 1,
         }
@@ -552,6 +593,37 @@ mod tests {
             escape_html_text("<Orb & \"Write\">"),
             "&lt;Orb &amp; &quot;Write&quot;&gt;"
         );
+    }
+
+    #[test]
+    fn page_layout_rejects_unsupported_values() {
+        let mut layout = DocumentPageLayout::default();
+        layout.page_size = "Legal".to_string();
+        assert!(validate_page_layout(&layout).is_err());
+
+        layout.page_size = "A4".to_string();
+        layout.orientation = "sideways".to_string();
+        assert!(validate_page_layout(&layout).is_err());
+
+        layout.orientation = "portrait".to_string();
+        layout.margin = "huge".to_string();
+        assert!(validate_page_layout(&layout).is_err());
+    }
+
+    #[test]
+    fn old_documents_receive_default_page_layout() {
+        let legacy = serde_json::json!({
+            "format": DOCUMENT_FORMAT,
+            "version": DOCUMENT_VERSION,
+            "id": "doc-legacy-1",
+            "title": "Legacy document",
+            "content": "<p>Old content</p>",
+            "createdAt": 1,
+            "modifiedAt": 1
+        });
+        let document: DocumentFile =
+            serde_json::from_value(legacy).expect("legacy document should deserialize");
+        assert_eq!(document.page_layout, DocumentPageLayout::default());
     }
 
     #[test]
