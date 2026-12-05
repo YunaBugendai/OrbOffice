@@ -37,7 +37,8 @@ const el = {
   fontColor:document.querySelector("#font-color-input"),
   pageSize:document.querySelector("#page-size-select"),
   pageOrientation:document.querySelector("#page-orientation-select"),
-  pageMargin:document.querySelector("#page-margin-select")
+  pageMargin:document.querySelector("#page-margin-select"),
+  lineSpacing:document.querySelector("#line-spacing-select")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
 const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","SPAN","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
@@ -95,6 +96,8 @@ function cleanHtml(input) {
     if (["P","DIV","H1","H2","H3","BLOCKQUOTE"].includes(tag)) {
       const alignment=(node.style.textAlign||"").toLowerCase();
       if (["left","center","right","justify"].includes(alignment)) safe.style.textAlign=alignment;
+      const lineHeight=(node.style.lineHeight||"").trim();
+      if(["1","1.15","1.5","2"].includes(lineHeight))safe.style.lineHeight=lineHeight;
     }
     if(tag==="SPAN"){
       const rawFamily=(node.style.fontFamily||"").replace(/["']/gu,"").toLowerCase().replace(/\s+/gu," ").trim();
@@ -205,6 +208,22 @@ function editorBlockFor(node){
     element=element.parentElement;
   }
   return el.editor;
+}
+
+function applyCurrentBlockStyle(property,value){
+  const range=restoreEditorSelection();
+  if(!range){
+    toast("Place the cursor inside a paragraph first.");
+    return;
+  }
+  const block=editorBlockFor(range.startContainer);
+  if(block===el.editor){
+    toast("Place the cursor inside a paragraph first.");
+    return;
+  }
+  block.style[property]=value;
+  state.savedRange=range.cloneRange();
+  markDirty();
 }
 
 function applySelectedInlineStyle(property,value){
@@ -471,6 +490,11 @@ el.fontSize.addEventListener("change",()=>{
 });
 el.fontColor.addEventListener("change",()=>applySelectedInlineStyle("color",el.fontColor.value));
 [el.pageSize,el.pageOrientation,el.pageMargin].forEach(control=>control.addEventListener("change",updatePageLayout));
+el.lineSpacing.addEventListener("change",()=>{
+  const value=el.lineSpacing.value;
+  if(["1","1.15","1.5","2"].includes(value))applyCurrentBlockStyle("lineHeight",value);
+  el.lineSpacing.value="";
+});
 writerToolbar.querySelectorAll("[data-command]").forEach(button=>button.addEventListener("click",()=>{
   el.editor.focus();
   document.execCommand(button.dataset.command,false,button.dataset.value||null);
