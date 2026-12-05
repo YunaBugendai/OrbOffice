@@ -219,6 +219,8 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 .writer-editor div{margin-bottom:12px}
 .writer-editor h3{margin:14px 0 7px;color:#292b42;font-size:17px}
 .writer-editor hr{margin:16px 0;border:0;border-top:1px solid #dfe1eb}
+.writer-editor hr[data-orb-page-break="true"]{height:0;margin:28px 0;border:0;border-top:1px dashed #9ca1b4}
+.writer-editor hr[data-orb-page-break="true"]::after{content:"Page break";display:block;position:relative;top:-10px;width:max-content;margin:0 auto;padding:0 8px;background:#eceef3;color:#858a9e;font-size:9px;line-height:18px}
 .writer-editor a{color:#5d55d2;text-decoration:underline;text-underline-offset:2px}
 .writer-editor table{width:100%;margin:14px 0;border-collapse:collapse;table-layout:fixed}
 .writer-editor th,.writer-editor td{min-width:55px;height:34px;padding:6px 9px;border:1px solid #dfe1eb;text-align:left;vertical-align:top}
@@ -272,6 +274,8 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
   .writer-editor tr{break-inside:avoid;break-after:auto}
   .writer-editor th,.writer-editor td{border:1px solid #777!important;background:#fff!important;color:#111!important}
   .writer-editor a{color:#111!important;text-decoration:underline!important}
+  .writer-editor hr[data-orb-page-break="true"]{height:0!important;margin:0!important;border:0!important;break-before:page!important;page-break-before:always!important}
+  .writer-editor hr[data-orb-page-break="true"]::after{display:none!important}
   .find-dialog,.toast,.sidebar,.topbar,#workspace-page{display:none!important}
 }
 
