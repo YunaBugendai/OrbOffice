@@ -459,6 +459,7 @@ async fn export_document(
     format: String,
     content: String,
     plain_text: String,
+    markdown: String,
 ) -> Result<Option<String>, String> {
     let path = document_path(&app, &id)?;
     let mut document = read_document_file(&path)?;
@@ -482,6 +483,11 @@ async fn export_document(
             extension = "txt";
             filter_name = "Plain text";
             plain_text.into_bytes()
+        }
+        "md" => {
+            extension = "md";
+            filter_name = "Markdown";
+            markdown.into_bytes()
         }
         "html" => {
             extension = "html";
