@@ -378,14 +378,19 @@ fn read_docx_part(
     archive: &mut ZipArchive<fs::File>,
     name: &str,
     required: bool,
+    total_uncompressed: &mut u64,
 ) -> Result<String, String> {
     let mut part = match archive.by_name(name) {
         Ok(part) => part,
-        Err(error) if !required => return Ok(String::new()),
+        Err(_error) if !required => return Ok(String::new()),
         Err(error) => return Err(format!("The Word document is missing {name}: {error}")),
     };
-    if part.size() > MAX_DOCUMENT_BYTES {
-        return Err(format!("The Word document part {name} exceeds the 16 MB import limit."));
+    let part_size = part.size();
+    *total_uncompressed = total_uncompressed
+        .checked_add(part_size)
+        .ok_or_else(|| "The Word document contains too much uncompressed data.".to_string())?;
+    if *total_uncompressed > MAX_DOCUMENT_BYTES {
+        return Err("The Word document's uncompressed XML parts exceed the 16 MB import limit.".to_string());
     }
     let mut contents = String::new();
     part.read_to_string(&mut contents)
@@ -401,14 +406,15 @@ fn read_docx_parts(path: &Path) -> Result<DocxExportParts, String> {
     let file = fs::File::open(path).map_err(|error| format!("Could not open the Word document: {error}"))?;
     let mut archive = ZipArchive::new(file)
         .map_err(|error| format!("The selected file is not a readable Word document: {error}"))?;
+    let mut total_uncompressed = 0;
 
     Ok(DocxExportParts {
-        document_xml: read_docx_part(&mut archive, "word/document.xml", true)?,
-        document_relationships_xml: read_docx_part(&mut archive, "word/_rels/document.xml.rels", false)?,
-        styles_xml: read_docx_part(&mut archive, "word/styles.xml", false)?,
-        numbering_xml: read_docx_part(&mut archive, "word/numbering.xml", false)?,
-        header_xml: read_docx_part(&mut archive, "word/header1.xml", false)?,
-        footer_xml: read_docx_part(&mut archive, "word/footer1.xml", false)?,
+        document_xml: read_docx_part(&mut archive, "word/document.xml", true, &mut total_uncompressed)?,
+        document_relationships_xml: read_docx_part(&mut archive, "word/_rels/document.xml.rels", false, &mut total_uncompressed)?,
+        styles_xml: read_docx_part(&mut archive, "word/styles.xml", false, &mut total_uncompressed)?,
+        numbering_xml: read_docx_part(&mut archive, "word/numbering.xml", false, &mut total_uncompressed)?,
+        header_xml: read_docx_part(&mut archive, "word/header1.xml", false, &mut total_uncompressed)?,
+        footer_xml: read_docx_part(&mut archive, "word/footer1.xml", false, &mut total_uncompressed)?,
     })
 }
 
