@@ -3,7 +3,7 @@ const invoke = (...args) => {
   if (!api) throw new Error("OrbOffice must be run as a desktop application.");
   return api(...args);
 };
-const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null };
+const state = { documents:[], renameTarget:null, deleteTarget:null, activeDocument:null, dirty:false, saveTimer:null, saving:null, saveFailed:false, toastTimer:null, findMatches:[], findIndex:-1, findQuery:"" };
 const el = {
   count:document.querySelector("#document-count"), sideCount:document.querySelector("#sidebar-count"),
   list:document.querySelector("#documents-container"), search:document.querySelector("#search-input"),
@@ -12,7 +12,9 @@ const el = {
   editor:document.querySelector("#writer-editor"), wordCount:document.querySelector("#writer-count"),
   saveState:document.querySelector("#save-state"), saveButton:document.querySelector("#writer-save-button"),
   renameDialog:document.querySelector("#rename-dialog"), renameInput:document.querySelector("#rename-input"),
-  deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message")
+  deleteDialog:document.querySelector("#delete-dialog"), deleteMessage:document.querySelector("#delete-message"),
+  findDialog:document.querySelector("#find-dialog"), findInput:document.querySelector("#find-input"),
+  replaceInput:document.querySelector("#replace-input"), findStatus:document.querySelector("#find-status")
 };
 const docIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.75h7l4.25 4.3v12.2H7a2 2 0 0 1-2-2V5.75a2 2 0 0 1 2-2Z"/><path d="M14 3.9v4.4h4.1M8.5 12h7M8.5 15.5h7"/></svg>';
 const safeTags = new Set(["P","DIV","BR","HR","STRONG","B","EM","I","U","H1","H2","H3","UL","OL","LI","BLOCKQUOTE","A","TABLE","THEAD","TBODY","TFOOT","TR","TH","TD","CAPTION"]);
@@ -328,6 +330,153 @@ writerToolbar.querySelector('[data-action="table"]').addEventListener("click",()
   markDirty();
 });
 
+function nearestTextBlock(node){
+  let element=node?.parentElement;
+  while(element&&element!==el.editor){
+    if(["P","DIV","H1","H2","H3","LI","BLOCKQUOTE","TD","TH"].includes(element.tagName))return element;
+    element=element.parentElement;
+  }
+  return el.editor;
+}
+
+function collectFindMatches(query){
+  if(!query)return [];
+  const walker=document.createTreeWalker(el.editor,NodeFilter.SHOW_TEXT);
+  const segments=[];
+  let text="";
+  let previousBlock=null;
+  let node;
+  while((node=walker.nextNode())){
+    const value=node.nodeValue||"";
+    if(!value)continue;
+    const block=nearestTextBlock(node);
+    if(previousBlock&&block!==previousBlock)text+="\n";
+    const start=text.length;
+    text+=value;
+    segments.push({node,start,end:text.length});
+    previousBlock=block;
+  }
+
+  const matches=[];
+  let cursor=0;
+  let position;
+  while((position=text.indexOf(query,cursor))!==-1){
+    const end=position+query.length;
+    const startSegment=segments.find(segment=>position>=segment.start&&position<segment.end);
+    const endSegment=segments.find(segment=>end>segment.start&&end<=segment.end);
+    if(startSegment&&endSegment){
+      matches.push({
+        startNode:startSegment.node,
+        startOffset:position-startSegment.start,
+        endNode:endSegment.node,
+        endOffset:end-endSegment.start
+      });
+    }
+    cursor=position+Math.max(1,query.length);
+  }
+  return matches;
+}
+
+function rangeForMatch(match){
+  const range=document.createRange();
+  range.setStart(match.startNode,match.startOffset);
+  range.setEnd(match.endNode,match.endOffset);
+  return range;
+}
+
+function selectFindMatch(match){
+  const range=rangeForMatch(match);
+  const selection=window.getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+  el.editor.focus();
+  const element=match.startNode.parentElement;
+  element?.scrollIntoView({block:"nearest",behavior:"auto"});
+}
+
+function openFindDialog(replace=false){
+  if(!state.activeDocument)return;
+  if(!el.findDialog.open)el.findDialog.show();
+  if(replace)el.replaceInput.focus();
+  else el.findInput.focus();
+  el.findInput.select();
+}
+
+function findNextMatch(){
+  const query=el.findInput.value;
+  if(!query){
+    state.findMatches=[];
+    state.findIndex=-1;
+    state.findQuery="";
+    el.findStatus.textContent="Enter text to search.";
+    return;
+  }
+  if(query!==state.findQuery){
+    state.findQuery=query;
+    state.findMatches=collectFindMatches(query);
+    state.findIndex=-1;
+  }
+  if(!state.findMatches.length){
+    el.findStatus.textContent="No matches found.";
+    return;
+  }
+  state.findIndex=(state.findIndex+1)%state.findMatches.length;
+  selectFindMatch(state.findMatches[state.findIndex]);
+  el.findStatus.textContent="Match "+(state.findIndex+1)+" of "+state.findMatches.length+".";
+}
+
+function replaceCurrentMatch(){
+  const query=el.findInput.value;
+  if(!query){
+    el.findStatus.textContent="Enter text to search.";
+    return;
+  }
+  if(query!==state.findQuery||state.findIndex<0||!state.findMatches[state.findIndex]){
+    findNextMatch();
+    return;
+  }
+  const match=state.findMatches[state.findIndex];
+  const range=rangeForMatch(match);
+  range.deleteContents();
+  const replacement=document.createTextNode(el.replaceInput.value);
+  range.insertNode(replacement);
+  markDirty();
+  state.findQuery="";
+  findNextMatch();
+}
+
+function replaceAllMatches(){
+  const query=el.findInput.value;
+  if(!query){
+    el.findStatus.textContent="Enter text to search.";
+    return;
+  }
+  const matches=collectFindMatches(query);
+  for(let index=matches.length-1;index>=0;index--){
+    const range=rangeForMatch(matches[index]);
+    range.deleteContents();
+    range.insertNode(document.createTextNode(el.replaceInput.value));
+  }
+  if(matches.length)markDirty();
+  state.findQuery="";
+  state.findMatches=[];
+  state.findIndex=-1;
+  el.findStatus.textContent="Replaced "+matches.length+" occurrence"+(matches.length===1?"":"s")+".";
+}
+
+writerToolbar.querySelector('[data-action="find"]').addEventListener("click",()=>openFindDialog(false));
+el.findInput.addEventListener("input",()=>{
+  state.findQuery="";
+  state.findMatches=[];
+  state.findIndex=-1;
+  el.findStatus.textContent=el.findInput.value?"Ready to search.":"Enter text to search.";
+});
+document.querySelector("#find-next-button").addEventListener("click",findNextMatch);
+document.querySelector("#replace-one-button").addEventListener("click",replaceCurrentMatch);
+document.querySelector("#replace-all-button").addEventListener("click",replaceAllMatches);
+el.findDialog.addEventListener("close",()=>{state.findQuery="";state.findMatches=[];state.findIndex=-1;});
+
+
 function updateToolbarState(){
   writerToolbar.querySelectorAll('[data-toggle="true"]').forEach(button=>{
     let active=false;
@@ -358,6 +507,8 @@ document.addEventListener("keydown",event=>{
   if(!modifier)return;
   const key=event.key.toLowerCase();
   if(key==="s"){event.preventDefault();saveDocument();return;}
+  if(key==="f"){event.preventDefault();openFindDialog(false);return;}
+  if(key==="h"){event.preventDefault();openFindDialog(true);return;}
   if(!el.editor.contains(document.activeElement))return;
   const shortcuts={b:"bold",i:"italic",u:"underline",l:"justifyLeft",e:"justifyCenter",r:"justifyRight",j:"justifyFull"};
   if(key==="k"){
