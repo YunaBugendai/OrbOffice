@@ -166,6 +166,7 @@
             <select id="page-margin-select" class="toolbar-select" aria-label="Page margins">
               <option value="narrow">Narrow</option><option value="normal" selected>Normal</option><option value="wide">Wide</option>
             </select>
+            <button type="button" class="toolbar-action" data-action="header-footer" title="Set repeating print header and footer">Header / Footer</button>
           </div>
           <span class="toolbar-divider"></span>
           <div class="toolbar-group" aria-label="Character formatting">
@@ -215,6 +216,8 @@
           </div>
         </div>
         <div class="writer-paper">
+          <div id="writer-print-header" class="writer-print-header" hidden></div>
+          <div id="writer-print-footer" class="writer-print-footer" hidden></div>
           <div id="writer-editor" class="writer-editor" contenteditable="true" role="textbox"
             aria-label="Document content" aria-multiline="true" spellcheck="true" data-placeholder="Start writing…"></div>
         </div>
@@ -264,6 +267,25 @@
         </button>
       </div>
     </div>
+  </dialog>
+
+  <dialog class="modal" id="header-footer-dialog" aria-labelledby="header-footer-title">
+    <form class="modal-card" id="header-footer-form">
+      <div class="modal-topline">
+        <span class="modal-kicker">ORB WRITE · PAGE LAYOUT</span>
+        <button class="modal-close" type="button" data-close="header-footer-dialog" aria-label="Close header and footer settings">×</button>
+      </div>
+      <h2 id="header-footer-title">Header and footer</h2>
+      <p>These text fields repeat on printed pages. They are not part of the editable document body.</p>
+      <label class="field-label" for="page-header-input">Header text</label>
+      <input class="text-field" id="page-header-input" type="text" maxlength="120" autocomplete="off" placeholder="Optional header">
+      <label class="field-label find-replace-label" for="page-footer-input">Footer text</label>
+      <input class="text-field" id="page-footer-input" type="text" maxlength="120" autocomplete="off" placeholder="Optional footer">
+      <div class="modal-actions">
+        <button class="button button-secondary" type="button" data-close="header-footer-dialog">Cancel</button>
+        <button class="button button-primary" type="submit">Apply</button>
+      </div>
+    </form>
   </dialog>
 
   <dialog class="modal find-dialog" id="find-dialog" aria-labelledby="find-dialog-title">
