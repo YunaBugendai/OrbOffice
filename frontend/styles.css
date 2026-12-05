@@ -246,7 +246,8 @@ html,body{height:100%;overflow:hidden;scroll-behavior:auto}
 /* Print layout: clean A4 output without loading a PDF generation library. */
 @page{size:A4;margin:18mm}
 @media print{
-  html,body{width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;overflow:visible!important;background:#fff!important;scroll-behavior:auto!important}
+  html,body{display:block!important;width:auto!important;height:auto!important;min-width:0!important;min-height:0!important;overflow:visible!important;background:#fff!important;scroll-behavior:auto!important}
+  .app-shell,.main-area{display:block!important;width:auto!important;height:auto!important;min-height:0!important;overflow:visible!important}
   body *{visibility:hidden!important}
   #writer-page,#writer-page *{visibility:visible!important}
   #writer-page[hidden]{display:none!important}
