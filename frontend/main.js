@@ -1,5 +1,5 @@
 import { htmlToMarkdown } from "./markdown.js";
-import { buildDocxParts } from "./docx.js";
+import { buildDocxParts, docxImportToHtml } from "./docx.js";
 
 const invoke = (...args) => {
   const api = window.__TAURI__?.core?.invoke;
@@ -430,12 +430,32 @@ async function importDocument() {
     toast("Your current document could not be saved. Import was cancelled.");
     return;
   }
+
+  let importedId=null;
   try {
     const imported=await invoke("import_document");
     if(!imported)return;
+    importedId=imported.id;
+
+    if(imported.docxImport){
+      const converted=docxImportToHtml(imported.docxImport);
+      await invoke("update_document",{
+        id:imported.id,
+        title:imported.title,
+        content:cleanHtml(converted.html),
+        pageLayout:converted.pageLayout
+      });
+    }
+
     await loadDocuments(false);
     await openWriter(imported.id);
-  } catch(error) { toast("Import failed: "+error); }
+  } catch(error) {
+    if(importedId){
+      try{await invoke("delete_document",{id:importedId});}catch{}
+      await loadDocuments(false);
+    }
+    toast("Import failed: "+error);
+  }
 }
 function showRename(item) {
   state.renameTarget=item; el.renameInput.value=item.title; el.renameDialog.showModal(); el.renameInput.focus(); el.renameInput.select();
